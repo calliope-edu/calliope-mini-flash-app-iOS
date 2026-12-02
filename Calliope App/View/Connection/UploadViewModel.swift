@@ -251,6 +251,8 @@ final class UploadViewModel: ObservableObject {
         case .notConnected:
             alert = .cannotUpload()
             connectionPanel.animateBounce()
+        case .alreadyFlashing:
+            alert = .transferInProgress()
         case .connectionLost:
             break
         case .incompatibleHex:

@@ -57,21 +57,27 @@ final class FlashServiceTests: XCTestCase {
         XCTAssertEqual(device.cancelCount, 1)
     }
 
-    func testNewFlashSilencesThePreviousOne() {
+    func testNewFlashIsRejectedWhileOneIsRunning() {
         var firstEvents: [String] = []
         service.flash(FakeHex()) { firstEvents.append($0.label) }
-        let firstDevice = device!
 
-        let secondDevice = FakeCalliope()
-        connection.currentCalliope = secondDevice
         flash()
-        firstDevice.reportProgress(80)
-        firstDevice.reportState(.completed)
-        secondDevice.reportState(.completed)
+        device.reportProgress(80)
+        device.reportState(.completed)
+
+        XCTAssertEqual(receivedEvents(), ["failed(alreadyFlashing)"])
+        XCTAssertEqual(firstEvents, ["progress(0.0)", "progress(0.8)", "completed"])
+        XCTAssertEqual(device.cancelCount, 0)
+    }
+
+    func testNewFlashIsAcceptedOnceThePreviousOneEnded() {
+        service.flash(FakeHex()) { _ in }
+        device.reportState(.completed)
+
+        flash()
+        device.reportState(.completed)
 
         XCTAssertEqual(receivedEvents(), ["progress(0.0)", "completed"])
-        XCTAssertEqual(firstEvents, ["progress(0.0)"])
-        XCTAssertEqual(firstDevice.cancelCount, 1)
     }
 
     func testConnectionLossEndsTheFlash() {
@@ -144,6 +150,7 @@ private extension UploadError {
     var label: String {
         switch self {
         case .notConnected: return "notConnected"
+        case .alreadyFlashing: return "alreadyFlashing"
         case .incompatibleHex: return "incompatibleHex"
         case .connectionLost: return "connectionLost"
         case .dfu: return "dfu"

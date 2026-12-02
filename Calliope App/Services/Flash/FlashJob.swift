@@ -59,13 +59,6 @@ final class FlashJob {
         fail(.connectionLost)
     }
 
-    // Replaced by a newer upload: stop quietly, the new upload owns the UI.
-    func abandon() {
-        guard !isEnded else { return }
-        _ = target.cancelUpload()
-        end(resetDfuMode: false)
-    }
-
     // MARK: - Private Helpers
 
     private func startUpload() {
@@ -110,16 +103,14 @@ final class FlashJob {
         emit(.failed(error))
     }
 
-    private func end(resetDfuMode: Bool = true) {
+    private func end() {
         isEnded = true
         UIApplication.shared.isIdleTimerDisabled = false
         if backgroundTask != .invalid {
             UIApplication.shared.endBackgroundTask(backgroundTask)
             backgroundTask = .invalid
         }
-        if resetDfuMode {
-            connection.setDfuMode(false)
-        }
+        connection.setDfuMode(false)
         onEnd?()
     }
 
