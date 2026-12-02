@@ -57,7 +57,6 @@ final class MakeCode: Editor {
     }
 
     func download(_ request: URLRequest) -> EditorDownload? {
-//        LogNotify.log("\(request)")
         guard let s = request.url?.absoluteString, s.matches(regex: "^([^:]*://)?data:application/octet-streamng").count == 1, let url = URL(string: s) else {
             guard
                 let s = request.url?.absoluteString,

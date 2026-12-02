@@ -459,12 +459,10 @@ class FlashableBLECalliope: CalliopeAPI {
         rebootingForPartialFlashing = false
         
         Logger.flash.info("[PartialFlash] Starting partial flash attempt")
-        // LogNotify.log("[PartialFlash] Checking prerequisites - file: \(file != nil), partialFlashingInfo: \(file?.partialFlashingInfo != nil)")
 
         guard let partialFlashingInfo = pendingPartialFlashingInfo,
             let partialFlashingCharacteristic = getCBCharacteristic(.partialFlashing)
         else {
-            // LogNotify.log("[PartialFlash] Partial flashing not available - file: \(file != nil), info: \(file?.partialFlashingInfo != nil), characteristic: \(getCBCharacteristic(.partialFlashing) != nil)")
             fallbackToFullFlash()
             return
         }
@@ -513,19 +511,9 @@ class FlashableBLECalliope: CalliopeAPI {
         // Now that state is reset, safe to call reportProgress
         reportProgress()
         
-        // debugLog("Starting partial flashing: \(totalPacketsToSend) packets to send")
-
         hexFileHash = partialFlashingInfo.fileHash
         hexProgramHash = partialFlashingInfo.programHash
         partialFlashData = partialFlashingInfo.partialFlashData
-        
-        // Log hex file information now that we have it
-        // if let partialData = partialFlashData {
-        //     LogNotify.log("[PartialFlash] Hex file code start address: 0x\(String(format: "%08X", partialData.codeStartAddress))")
-        //     LogNotify.log("[PartialFlash] Hex file DAL hash: \(hexFileHash.hexEncodedString())")
-        //     LogNotify.log("[PartialFlash] Hex file program hash: \(hexProgramHash.hexEncodedString())")
-        //     LogNotify.log("[PartialFlash] Hex file line count: \(partialData.lineCount)")
-        // }
         
         Logger.flash.debug("[PartialFlash] Querying device status...")
         send(command: .STATUS)
@@ -555,7 +543,6 @@ class FlashableBLECalliope: CalliopeAPI {
             shouldRebootOnDisconnect = true
             rebootingForPartialFlashing = true
             //calliope is in application state and needs to be rebooted
-            // LogNotify.log("[PartialFlash] Sending reboot command to enter BLE mode...")
             send(command: .REBOOT, value: Data([.MODE_BLE]))
             
             // Immediately disconnect to avoid waiting for iOS to detect timeout (saves ~4s)
@@ -564,7 +551,6 @@ class FlashableBLECalliope: CalliopeAPI {
             }
         } else {
             //calliope is already in bluetooth state
-            //  LogNotify.log("[PartialFlash] Device already in BLE mode, verifying DAL hash...")
             isPartiallyFlashing = true
             // Now request DAL hash to verify firmware compatibility
             send(command: .REGION, value: Data([.DAL_REGION]))
@@ -985,8 +971,6 @@ class FlashableBLECalliope: CalliopeAPI {
                 currentSpeed = avgSpeed  // For now, use same value
             }
         }
-        
-        // LogNotify.log("Partial flashing: \(progressPercent)% (\(linesFlashed)/\(total) packets, \(Int(avgSpeed)) bytes/s)")
         
         progressReceiver?.dfuProgressDidChange(
             for: 1,

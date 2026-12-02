@@ -465,7 +465,6 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
                 return
             }
 
-//            LogNotify.log("USB Calliope reachability state: (\(usbCalliope.isConnected()), \(usbCalliope.writeInProgress), \(self.isInBackground), \(self.backoff))")
             if usbCalliope.isConnected() || usbCalliope.writeInProgress || self.isInBackground { // happy path
                 if self.currentRetries > 0 {
                     Logger.usb.info("USB Calliope mini reachable after \(self.currentRetries, privacy: .public) retries: (\(usbCalliope.isConnected(), privacy: .public), \(usbCalliope.writeInProgress, privacy: .public), \(self.isInBackground, privacy: .public), \(self.backoff, privacy: .public))")
