@@ -116,7 +116,7 @@ struct HexFile: Hex, Equatable {
     var calliopeV1andV2Bin: Data {
         let types = getHexTypes()
         if types.contains(.arcade) {
-            print("✅ Arcade → Dummy V1/V2 (1 byte)")
+            Logger.hex.debug("✅ Arcade → Dummy V1/V2 (1 byte)")
             return Data([0x01])
         }
         
@@ -137,7 +137,7 @@ struct HexFile: Hex, Equatable {
             // ARCADE FIX: Dummy-Daten für Validierung
             let types = getHexTypes()
             if types.contains(.arcade) {
-                print("Arcade → Dummy V3 Bin (1 byte)")
+                Logger.hex.debug("Arcade → Dummy V3 Bin (1 byte)")
                 return Data([0x01])  // count > 0! → Prüfung besteht
             }
             

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import os
 
 protocol DownloadableHexFile: Hex, AnyObject {
     var downloadedHexFile: HexFile? { get set }
@@ -67,14 +68,14 @@ extension DownloadableHexFile {
 
     public func load(completion: @escaping (Error?) -> ()) {
         let url = URL(string: loadableProgramURL)!
-        print("🔽 DownloadableHexFile.load() starting for URL: \(url)")
-        print("🔽 downloadFile flag: \(self.downloadFile)")
+        Logger.hex.debug("🔽 DownloadableHexFile.load() starting for URL: \(url, privacy: .public)")
+        Logger.hex.debug("🔽 downloadFile flag: \(self.downloadFile, privacy: .public)")
         
         let task = URLSession.shared.dataTask(with: url) { data, response, error in
-            print("🔽 Download completed, data size: \(data?.count ?? 0), error: \(String(describing: error))")
+            Logger.hex.debug("🔽 Download completed, data size: \(data?.count ?? 0, privacy: .public), error: \(String(describing: error), privacy: .public)")
             
             if self.downloadFile {
-                print("🔽 Taking downloadFile=true path")
+                Logger.hex.debug("🔽 Taking downloadFile=true path")
                 guard
                     error == nil,
                     let data = data,
@@ -93,7 +94,7 @@ extension DownloadableHexFile {
                     types.contains(.universal) ||
                     types.contains(.arcade)
                 
-                print("🔽 HexFile types: \(types), isValid: \(isValid)")
+                Logger.hex.debug("🔽 HexFile types: \(types, privacy: .public), isValid: \(isValid, privacy: .public)")
 
                 guard isValid else {
                     completion(NSLocalizedString("Download is not a proper hex file", comment: ""))
@@ -101,10 +102,10 @@ extension DownloadableHexFile {
                 }
 
                 self.downloadedHexFile = hexFile
-                print("🔽 downloadedHexFile set, checking bin sizes:")
-                print("🔽 calliopeV1andV2Bin.count: \(self.calliopeV1andV2Bin.count)")
-                print("🔽 calliopeV3Bin.count: \(self.calliopeV3Bin.count)")
-                print("🔽 downloadedHexFile?.calliopeV1andV2Bin.count: \(self.downloadedHexFile?.calliopeV1andV2Bin.count ?? -1)")
+                Logger.hex.debug("🔽 downloadedHexFile set, checking bin sizes:")
+                Logger.hex.debug("🔽 calliopeV1andV2Bin.count: \(self.calliopeV1andV2Bin.count, privacy: .public)")
+                Logger.hex.debug("🔽 calliopeV3Bin.count: \(self.calliopeV3Bin.count, privacy: .public)")
+                Logger.hex.debug("🔽 downloadedHexFile?.calliopeV1andV2Bin.count: \(self.downloadedHexFile?.calliopeV1andV2Bin.count ?? -1, privacy: .public)")
                 
                 completion(nil)
             } else {

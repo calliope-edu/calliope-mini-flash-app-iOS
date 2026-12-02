@@ -32,7 +32,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
                     let levelString = bodyDict["level"] as? String,
                     let message = bodyDict["message"] as? String
                 else {
-                    NSLog("Badly formed dictionary \(bodyDict.description) passed to the logger")
+                    Logger.editor.error("Badly formed dictionary \(bodyDict.description, privacy: .public) passed to the logger")
                     return
                 }
                 Logger.editor.debug("Log from WB Webview with level \(levelString, privacy: .public): \(message, privacy: .public)")

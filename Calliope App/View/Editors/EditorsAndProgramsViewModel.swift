@@ -133,14 +133,14 @@ class PreviewEditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, O
     }
 
     func uploadDefaultV3Program() {
-        print("Trying to upload default v3 program")
+        Logger.editor.debug("Trying to upload default v3 program")
     }
 
     func uploadDefaultV1And2Program() {
-        print("Trying to upload default v1 and v2 program")
+        Logger.editor.debug("Trying to upload default v1 and v2 program")
     }
 
     func openFile(result: Result<URL, Error>) {
-        print("Trying to open file")
+        Logger.editor.debug("Trying to open file")
     }
 }

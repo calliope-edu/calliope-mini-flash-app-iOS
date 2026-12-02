@@ -38,7 +38,7 @@ class DataLoggerViewModel: ObservableObject, Alertable {
         do {
             documentsURL = try StorageDirectory.shared.documentsDirectory()
         } catch {
-            print("Error getting documents directory: \(error)")
+            Logger.data.error("Error getting documents directory: \(error, privacy: .public)")
             showAlert(for: .failure)
             return
         }
