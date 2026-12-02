@@ -21,6 +21,7 @@
 
 import UIKit
 import WebKit
+import os
 
 final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private final class WBLogger: NSObject, WKScriptMessageHandler {
@@ -34,11 +35,11 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
                     NSLog("Badly formed dictionary \(bodyDict.description) passed to the logger")
                     return
                 }
-                LogNotify.log("Log from WB Webview with level \(levelString): \(message)", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Log from WB Webview with level \(levelString, privacy: .public): \(message, privacy: .public)")
             case let bodyString as String:
-                LogNotify.log("Log from WB Webview: \(bodyString)", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Log from WB Webview: \(bodyString, privacy: .public)")
             default:
-                LogNotify.log("Unexpected message type from console log: \(message.body)", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Unexpected message type from console log: \(String(describing: message.body), privacy: .public)")
             }
         }
     }
@@ -130,7 +131,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
         #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
-            LogNotify.log("Inspection of the webview is enabled in debug mode", level: LogNotify.LEVEL.DEBUG)
+            Logger.editor.debug("Inspection of the webview is enabled in debug mode")
         }
         #endif
 
@@ -166,7 +167,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
         proxyMessageHandler = handler
         webView.configuration.userContentController.add(
             handler, name: CalliopeProxyMessageHandler.handlerName)
-        LogNotify.log("Native bridge enabled for \(url.host ?? "unknown host")")
+        Logger.editor.info("Native bridge enabled for \(url.host ?? "unknown host", privacy: .public)")
     }
 
     // MARK: - WKNavigationDelegate
@@ -211,7 +212,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        LogNotify.log("Download failed: \(error)")
+        Logger.editor.error("Download failed: \(error, privacy: .public)")
         downloadedFileURL = nil
     }
 

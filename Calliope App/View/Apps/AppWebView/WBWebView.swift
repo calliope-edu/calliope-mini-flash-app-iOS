@@ -22,6 +22,7 @@
 import Foundation
 import UIKit
 import WebKit
+import os
 
 class WBWebView: WKWebView, WKNavigationDelegate {
     let webBluetoothHandlerName = "bluetooth"
@@ -190,7 +191,7 @@ class WBWebView: WKWebView, WKNavigationDelegate {
                     _,
                     error in
                     if let err = error {
-                        LogNotify.log("Error evaluating javascript: \(err)", level: LogNotify.LEVEL.ERROR)
+                        Logger.editor.error("Error evaluating javascript: \(err, privacy: .public)")
                     }
                 }
             )

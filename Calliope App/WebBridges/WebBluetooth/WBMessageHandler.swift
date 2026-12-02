@@ -23,6 +23,7 @@ import Combine
 import CoreBluetooth
 import WebKit
 import Dispatch
+import os
 
 open class WBMessageHandler: NSObject, WKScriptMessageHandler
 {
@@ -104,18 +105,18 @@ open class WBMessageHandler: NSObject, WKScriptMessageHandler
         
         guard let calliope = connection.currentCalliope as? BLECalliope else {
             transaction.resolveAsFailure(withMessage: "There is no bluetooth device connected!")
-            LogNotify.log("WB Bluetooth device call although no device was connected", level: LogNotify.LEVEL.ERROR)
+            Logger.editor.error("WB Bluetooth device call although no device was connected")
             return
         }
 
         switch deviceMessageType {
         case .connectGATT:
-            LogNotify.log("Webview tries to connect to GATT", level: LogNotify.LEVEL.DEBUG)
+            Logger.editor.debug("Webview tries to connect to GATT")
             // already ensured that the app is connected to the calliope
             transaction.resolveAsSuccess();
             
         case .disconnectGATT:
-            LogNotify.log("Webview tries to disconnect to GATT", level: LogNotify.LEVEL.DEBUG)
+            Logger.editor.debug("Webview tries to disconnect to GATT")
             // the webview is not allowed to disconnect the app
             transaction.resolveAsSuccess();
             
@@ -144,7 +145,7 @@ open class WBMessageHandler: NSObject, WKScriptMessageHandler
     
     func onNotificationReceived(deviceUUID: String, characteristicUUID: String, characteristicValue: String) {
         guard let webView = self.webView else {
-            LogNotify.log("No webview attached to this message handler. This should not happen.", level: LogNotify.LEVEL.ERROR)
+            Logger.editor.error("No webview attached to this message handler. This should not happen.")
             return
         }
         webView.threadsafeEvaluateJavaScript("receiveCharacteristicValueNotification(" +
@@ -156,7 +157,7 @@ open class WBMessageHandler: NSObject, WKScriptMessageHandler
     
     func onDeviceDisconnect(_ uuid: String) {
         guard let webView = self.webView else {
-            LogNotify.log("No webview attached to this message handler. This should not happen.", level: LogNotify.LEVEL.ERROR)
+            Logger.editor.error("No webview attached to this message handler. This should not happen.")
             return
         }
         webView.threadsafeEvaluateJavaScript("window.receiveDeviceDisconnectEvent('\(uuid)');\n")

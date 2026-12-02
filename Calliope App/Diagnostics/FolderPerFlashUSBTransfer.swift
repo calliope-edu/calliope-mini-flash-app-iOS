@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct FolderPerFlashUSBTransfer: USBTransferStrategy {
 
@@ -20,13 +21,13 @@ struct FolderPerFlashUSBTransfer: USBTransferStrategy {
         picker.pickFolder { result in
             switch result {
             case nil:
-                LogNotify.log("USB Transfer: folder picker cancelled by user")
+                Logger.usb.info("USB Transfer: folder picker cancelled by user")
                 completion(.cancelledByUser)
             case .failure(let error):
-                LogNotify.log("USB Transfer: folder picker failed (\(error.localizedDescription))")
+                Logger.usb.error("USB Transfer: folder picker failed (\(error.localizedDescription, privacy: .public))")
                 completion(.failed)
             case .success(let folder):
-                LogNotify.log("USB Transfer: picked folder \(folder.path), Calliope volume: \(USBCalliope.isCalliopeVolume(folder))")
+                Logger.usb.info("USB Transfer: picked folder \(folder.path, privacy: .public), Calliope volume: \(USBCalliope.isCalliopeVolume(folder), privacy: .public)")
                 FolderUSBTransfer(folder: folder).transfer(source, named: name, onRejected: onRejected, completion: completion)
             }
         }

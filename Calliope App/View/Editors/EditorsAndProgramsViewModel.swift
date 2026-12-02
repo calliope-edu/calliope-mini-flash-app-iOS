@@ -9,6 +9,7 @@
 import Foundation
 import Combine
 import SwiftUI
+import os
 
 struct EditorTileConfig {
     let name: String
@@ -108,7 +109,7 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
                 HexFileStoreDialog.showStoreHexUI(alertPublisher: self, uploadViewModel: uploadViewModel, hexFile: url, notSaved: { _ in})
             }
         case .failure(let error):
-            LogNotify.error("Program import failed: \(error)")
+            Logger.editor.error("Program import failed: \(error, privacy: .public)")
         }
     }
 }

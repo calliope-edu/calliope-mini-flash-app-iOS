@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import os
 
 protocol SensorDataViewModelProtocol {
     var projects: [Project] { get }
@@ -81,7 +82,7 @@ class SensordataViewModel: ObservableObject, SensorDataViewModelProtocol, Alerta
             try data.write(to: tempURL)
             return tempURL
         } catch {
-            LogNotify.log("Failed to import datalogger file: \(error)")
+            Logger.data.error("Failed to import datalogger file: \(error, privacy: .public)")
             alert = .ok(
                 title: NSLocalizedString("Datalogger Import Failed!", comment: ""),
                 message: NSLocalizedString("The selected file could not be read. Please try again.", comment: ""),
@@ -102,7 +103,7 @@ class SensordataViewModel: ObservableObject, SensorDataViewModelProtocol, Alerta
             queue: nil,
             using: { [weak self] (_) in
                 DispatchQueue.main.async {
-                    LogNotify.log("Received usage ready Notification")
+                    Logger.data.debug("Received usage ready Notification")
                     self?.connectedCalliope = self?.connection.currentCalliope
                     self?.isUsbMode = self?.connection.isUsbMode ?? false
                     self?.dataLoggerButtonEnabled =

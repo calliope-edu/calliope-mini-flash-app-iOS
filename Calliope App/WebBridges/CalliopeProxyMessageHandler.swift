@@ -18,6 +18,7 @@ import Foundation
 import WebKit
 import CoreBluetooth
 import NordicDFU
+import os
 
 /// Single-channel handler registered as `"calliope"` on a WKWebView's
 /// userContentController. Owns no BLE state of its own — it routes ops
@@ -235,7 +236,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         guard let env = envelope,
               let id = env["id"] as? String,
               let op = env["op"] as? String else {
-            LogNotify.log("[ProxyBridge] malformed envelope")
+            Logger.editor.error("[ProxyBridge] malformed envelope")
             return
         }
 
@@ -250,7 +251,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         let origin = message.frameInfo.securityOrigin
         let scheme = origin.`protocol`
         guard CampusUrls.isAllowed(scheme: scheme, host: origin.host) else {
-            LogNotify.log("[ProxyBridge] dispatch refused — origin not in campus allowlist: \(scheme)://\(origin.host)")
+            Logger.editor.notice("[ProxyBridge] dispatch refused — origin not in campus allowlist: \(scheme, privacy: .public)://\(origin.host, privacy: .public)")
             replyError(id: id, message: "bridge unavailable for this origin")
             return
         }
@@ -647,7 +648,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         // off→on transition instead — the flash path gets this for free from
         // `disarmSubscriptions(forget: false)`, the reset path does not.
         if forceRetoggle && ch.isNotifying {
-            LogNotify.log("[ProxyBridge] \(ch.uuid) still marked notifying - forcing off before on")
+            Logger.editor.debug("[ProxyBridge] \(ch.uuid, privacy: .public) still marked notifying - forcing off before on")
             cal.setNotify(characteristic: ch, false, nil)
         }
         cal.rawNotificationHandlers[ch.uuid] = { [weak self] data in
@@ -704,9 +705,9 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
                 switch result {
                 case .success:
                     self.armedCharacteristics.insert(sub.characteristicUuid)
-                    LogNotify.log("[ProxyBridge] re-armed \(sub.characteristicUuid)")
+                    Logger.editor.debug("[ProxyBridge] re-armed \(sub.characteristicUuid, privacy: .public)")
                 case .failure(let err):
-                    LogNotify.log("[ProxyBridge] re-arm of \(sub.characteristicUuid) not possible yet: \(err.localizedDescription)")
+                    Logger.editor.debug("[ProxyBridge] re-arm of \(sub.characteristicUuid, privacy: .public) not possible yet: \(err.localizedDescription, privacy: .public)")
                 }
             }
         }
@@ -720,7 +721,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         let outstanding = desiredSubscriptions.keys.filter { !armedCharacteristics.contains($0) }
         guard !outstanding.isEmpty else { return }
         guard attemptsLeft > 0 else {
-            LogNotify.log("[ProxyBridge] gave up re-arming \(outstanding.count) subscription(s) after \(Self.rearmRetryAttempts) attempts")
+            Logger.editor.notice("[ProxyBridge] gave up re-arming \(outstanding.count, privacy: .public) subscription(s) after \(Self.rearmRetryAttempts, privacy: .public) attempts")
             return
         }
         let timer = DispatchSource.makeTimerSource(queue: .main)
@@ -731,7 +732,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
             self.rearmRetryTimer = nil
             // A flash owns the radio and re-arms itself on completion.
             guard self.pendingFlashReplyId == nil else {
-                LogNotify.log("[ProxyBridge] re-arm retry paused - flash in progress")
+                Logger.editor.debug("[ProxyBridge] re-arm retry paused - flash in progress")
                 return
             }
             guard let cal = self.activeCalliope() else {

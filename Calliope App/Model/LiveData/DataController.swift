@@ -8,6 +8,7 @@
 
 import CoreLocation
 import Foundation
+import os
 
 class DataController: NSObject, CLLocationManagerDelegate {
 
@@ -81,7 +82,7 @@ class DataController: NSObject, CLLocationManagerDelegate {
             // running program actually uses, so a program without the Bluetooth
             // UART service means no UART sensor data — worth seeing in the log,
             // because the UI otherwise just stays empty.
-            LogNotify.log("Sensor \(String(describing: chart.sensorType)) is not among the available sensors \(self.getAvailableSensors().map { $0.calliopeService }) - not recording")
+            Logger.data.notice("Sensor \(String(describing: chart.sensorType), privacy: .public) is not among the available sensors \(self.getAvailableSensors().map { $0.calliopeService }, privacy: .public) - not recording")
         }
     }
     
@@ -155,13 +156,13 @@ class DataController: NSObject, CLLocationManagerDelegate {
                     // here on `stringList[1]`.
                     let stringList = element.split(separator: ":")
                     guard stringList.count >= 2 else {
-                        LogNotify.log("UART sensor: ignoring line without \"name:value\" format: \(element)")
+                        Logger.data.debug("UART sensor: ignoring line without \"name:value\" format: \(element, privacy: .public)")
                         continue
                     }
                     let axis = String(stringList[0])
                     let rawValue = stringList[1].trimmingCharacters(in: .whitespacesAndNewlines)
                     guard let numericValue = Double(rawValue) else {
-                        LogNotify.log("UART sensor: value for \(axis) is not a number: \(rawValue)")
+                        Logger.data.debug("UART sensor: value for \(axis, privacy: .public) is not a number: \(rawValue, privacy: .public)")
                         continue
                     }
                     returnValues.append((axis, timestamp, numericValue))
@@ -178,18 +179,18 @@ class DataController: NSObject, CLLocationManagerDelegate {
     private let COORDINATE_PRECISION = 4
 
     func setupLocationManager() {
-        LogNotify.log("Init Location Updates; Auth status \(locationManager.authorizationStatus)")
+        Logger.data.debug("Init Location Updates; Auth status \(String(describing: self.locationManager.authorizationStatus), privacy: .public)")
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         locationManager.requestWhenInUseAuthorization()
     }
 
     func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
-        LogNotify.log("Maps will be \(self.isAuthorizedForLocation() ? "shown" : "hidden"), as Auth Status \(locationManager.authorizationStatus)")
+        Logger.data.info("Maps will be \(self.isAuthorizedForLocation() ? "shown" : "hidden", privacy: .public), as Auth Status \(String(describing: self.locationManager.authorizationStatus), privacy: .public)")
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        LogNotify.log("Got new Location Data - Location Manager holds Long: \(self.locationManager.location?.coordinate.longitude ?? 0.0) Lat: \(self.locationManager.location?.coordinate.latitude ?? 0.0)")
+        Logger.data.debug("Got new Location Data - Location Manager holds Long: \(self.locationManager.location?.coordinate.longitude ?? 0.0, privacy: .private) Lat: \(self.locationManager.location?.coordinate.latitude ?? 0.0, privacy: .private)")
     }
 
     private func getLastLocation() -> CLLocationCoordinate2D? {

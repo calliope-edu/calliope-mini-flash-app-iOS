@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import os
 
 // This file contains the general alert logic for this app.
 // Using .alert() does not allow to consistently replace one alert by another.
@@ -288,7 +289,7 @@ class TextFieldAlertAction: AlertActionType {
 
     func execute() {
         guard let text = self.text else {
-            LogNotify.error("Text not set. This is not supposed to happen.")
+            Logger.app.error("Text not set. This is not supposed to happen.")
             return
         }
         handler(text)
@@ -316,7 +317,7 @@ extension Alertable {
 class TestAlertable: Alertable {
     var alert: AppAlert? {
         didSet {
-            LogNotify.error("Tried to show alert, but only the TestAlertable was initialized. This should not happen.")
+            Logger.app.error("Tried to show alert, but only the TestAlertable was initialized. This should not happen.")
         }
     }
 }

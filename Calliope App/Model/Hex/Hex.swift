@@ -1,5 +1,6 @@
 import UIKit
 import NordicDFU
+import os
 
 protocol Hex {
     var name: String { get }
@@ -187,7 +188,7 @@ struct HexFile: Hex, Equatable {
             do {
                 return try Data(contentsOf: url)
             } catch {
-                LogNotify.log("Error reading Arcade file: \(error)")
+                Logger.hex.error("Error reading Arcade file: \(error, privacy: .public)")
                 return Data()
             }
         }

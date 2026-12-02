@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct PickedFileUSBTransfer: USBTransferStrategy {
 
@@ -21,10 +22,10 @@ struct PickedFileUSBTransfer: USBTransferStrategy {
         picker.pickDestination(filename: name) { result in
             switch result {
             case nil:
-                LogNotify.log("USB Transfer: export picker cancelled by user - keeping USB connection")
+                Logger.usb.info("USB Transfer: export picker cancelled by user - keeping USB connection")
                 completion(.cancelledByUser)
             case .failure(let error):
-                LogNotify.log("USB Transfer: creating the placeholder failed (\(error.localizedDescription))")
+                Logger.usb.error("USB Transfer: creating the placeholder failed (\(error.localizedDescription, privacy: .public))")
                 completion(.failed)
             case .success(let url):
                 let expectedBytes = USBHexWriter.byteCount(of: source)
@@ -59,13 +60,13 @@ struct PickedFileUSBTransfer: USBTransferStrategy {
 
             guard let failureText = daplink.failureText else {
                 if daplink.volumeReadable {
-                    LogNotify.log("Export picker: volume readable, no FAIL.TXT - transfer accepted")
+                    Logger.usb.info("Export picker: volume readable, no FAIL.TXT - transfer accepted")
                 } else {
-                    LogNotify.log("Export picker: cannot read the Calliope volume - outcome unknown")
+                    Logger.usb.notice("Export picker: cannot read the Calliope volume - outcome unknown")
                 }
                 return
             }
-            LogNotify.log("Export picker: DAPLink rejected the hex - \(failureText)")
+            Logger.usb.error("Export picker: DAPLink rejected the hex - \(failureText, privacy: .public)")
             DispatchQueue.main.async {
                 onRejected(failureText)
             }
@@ -91,20 +92,20 @@ struct PickedFileUSBTransfer: USBTransferStrategy {
                     // a real write to the DAPLink mass-storage device could be.
                     // It therefore proves that iOS accepted the whole file, NOT
                     // that the bytes reached the Calliope mini.
-                    LogNotify.log("Export picker: iOS reports \(size) of \(expectedBytes) bytes handed over (file provider bookkeeping, not a device confirmation)")
+                    Logger.usb.debug("Export picker: iOS reports \(size, privacy: .public) of \(expectedBytes, privacy: .public) bytes handed over (file provider bookkeeping, not a device confirmation)")
                     return
                 }
             } else if lastSeen >= 0 {
                 // DAPLink unmounts the volume once it starts programming, so the
                 // file disappearing is expected — what matters is how much had
                 // arrived by then.
-                LogNotify.log("Export picker: destination vanished after \(lastSeen) of \(expectedBytes) bytes")
+                Logger.usb.error("Export picker: destination vanished after \(lastSeen, privacy: .public) of \(expectedBytes, privacy: .public) bytes")
                 return
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
 
-        LogNotify.log("Export picker: destination stalled at \(lastSeen) of \(expectedBytes) bytes")
+        Logger.usb.error("Export picker: destination stalled at \(lastSeen, privacy: .public) of \(expectedBytes, privacy: .public) bytes")
     }
 
     /// Polls for `FAIL.TXT` and, in parallel, establishes whether the volume can

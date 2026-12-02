@@ -7,15 +7,16 @@
 //
 
 import Foundation
+import os
 
 class CSVHandler {
     
     static func exportToCSVFile(contents: String, fileName: String, storage: DocumentStorage) {
         do {
             let fileURL = try storage.save(Data(contents.utf8), as: "\(fileName).csv", atomically: true)
-            LogNotify.log("File saved: \(fileURL)")
+            Logger.data.info("File saved: \(fileURL, privacy: .public)")
         } catch {
-            LogNotify.log("Error writing to file: \(error)")
+            Logger.data.error("Error writing to file: \(error, privacy: .public)")
         }
     }
     

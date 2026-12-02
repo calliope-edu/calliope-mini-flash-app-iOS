@@ -8,6 +8,7 @@
 import CoreBluetooth
 import NordicDFU
 import UIKit
+import os
 
 class FlashableBLECalliope: CalliopeAPI {
 
@@ -60,7 +61,7 @@ class FlashableBLECalliope: CalliopeAPI {
         probeBlocksRuntime { [weak self] isBlocksRuntime in
             if isBlocksRuntime {
                 self?.forceFullDfuForNextUpload = true
-                LogNotify.log("[BlocksRuntime] Blocks runtime detected - forcing full DFU instead of partial flash")
+                Logger.flash.info("[BlocksRuntime] Blocks runtime detected - forcing full DFU instead of partial flash")
             }
             completion()
         }
@@ -77,25 +78,25 @@ class FlashableBLECalliope: CalliopeAPI {
     weak internal private(set) var logReceiver: LoggerDelegate?
 
     override func notify(aboutState newState: DiscoveredDevice.CalliopeBLEDeviceState) {
-        LogNotify.log("Received notification about state change to \(newState)")
+        Logger.flash.debug("Received notification about state change to \(String(describing: newState), privacy: .public)")
         
         switch newState {
         case .usageReady:
             if rebootingForPartialFlashing {
-                LogNotify.log("[PartialFlash] Device reconnected after reboot, resuming partial flashing...")
+                Logger.flash.info("[PartialFlash] Device reconnected after reboot, resuming partial flashing...")
                 // Add delay to allow subclass to finish notification setup
                 updateQueue.asyncAfter(deadline: .now() + 0.2) {
                     self.startPartialFlashing()
                 }
             } else if fallingBackAfterHandshakeDisconnect {
                 fallingBackAfterHandshakeDisconnect = false
-                LogNotify.log("[PartialFlash] Device reconnected after handshake disconnect, falling back to full DFU")
+                Logger.flash.notice("[PartialFlash] Device reconnected after handshake disconnect, falling back to full DFU")
                 updateQueue.asyncAfter(deadline: .now() + 0.2) {
                     self.fallbackToFullFlash()
                 }
             } else if dfuCompletedAwaitingReconnect {
                 // Nach DFU wieder verbunden - Reset der Flags
-                LogNotify.log("Reconnected after DFU completion!")
+                Logger.flash.info("Reconnected after DFU completion!")
                 dfuCompletedAwaitingReconnect = false
                 shouldRebootOnDisconnect = false
             }
@@ -106,14 +107,14 @@ class FlashableBLECalliope: CalliopeAPI {
             partialFlashingStateLock.unlock()
             if partialFlashInProgress && !rebootingForPartialFlashing && !hasPartialFlashStartedTransfer {
                 // Nothing written yet, so a full DFU after the reconnect is safe.
-                LogNotify.log("[PartialFlash] Lost connection during handshake, will fall back to full DFU after reconnect")
+                Logger.flash.notice("[PartialFlash] Lost connection during handshake, will fall back to full DFU after reconnect")
                 partialFlashingStateLock.lock()
                 isPartialFlashingActive = false
                 isPartiallyFlashing = false
                 partialFlashingStateLock.unlock()
                 fallingBackAfterHandshakeDisconnect = true
             } else if partialFlashInProgress && !rebootingForPartialFlashing {
-                LogNotify.log("Lost connection to Calliope mini during partial flashing")
+                Logger.flash.error("Lost connection to Calliope mini during partial flashing")
                 shouldRebootOnDisconnect = false
                 
                 // Clear ALL partial flashing state to prevent inconsistent state on reconnect
@@ -165,7 +166,7 @@ class FlashableBLECalliope: CalliopeAPI {
         
         let hexTypes = file.getHexTypes()
         if hexTypes.contains(.arcade) {
-            LogNotify.log("Arcade files cannot be uploaded via Bluetooth")
+            Logger.flash.error("Arcade files cannot be uploaded via Bluetooth")
             statusDelegate?.dfuError(.unsupportedResponse, didOccurWithMessage: NSLocalizedString("Arcade files can only be transferred via USB.", comment: ""))
             return
         }
@@ -210,7 +211,7 @@ class FlashableBLECalliope: CalliopeAPI {
         let shouldForceFullDfu = forcedByCaller || forcedByPreviousFailure
 
         // Attempt partial flashing first if available
-        LogNotify.log("Partial flashing service available: \(discoveredOptionalServices.contains(.partialFlashing))")
+        Logger.flash.debug("Partial flashing service available: \(self.discoveredOptionalServices.contains(.partialFlashing), privacy: .public)")
 
         // Check if partial flashing is available and hex has magic markers
         // The actual decision (partial vs full) is made after connecting and comparing DAL hashes and addresses
@@ -219,8 +220,8 @@ class FlashableBLECalliope: CalliopeAPI {
            PartialFlashManager.isPartialFlashingEnabled,
            let partialInfo = file.partialFlashingInfo {
             let lineCount = partialInfo.partialFlashData.lineCount
-            LogNotify.log("Partial flashing: hex has \(lineCount) lines after magic marker")
-            LogNotify.log("Starting partial flash process (will verify DAL hash and addresses with device)")
+            Logger.flash.info("Partial flashing: hex has \(lineCount, privacy: .public) lines after magic marker")
+            Logger.flash.debug("Starting partial flash process (will verify DAL hash and addresses with device)")
 
             // Cache the parsed info so startPartialFlashing() doesn't re-scan the whole file
             pendingPartialFlashingInfo = partialInfo
@@ -235,15 +236,15 @@ class FlashableBLECalliope: CalliopeAPI {
         } else {
             // Log reason for not using partial flash
             if forcedByCaller {
-                LogNotify.log("Using full DFU: forceFullDfu requested by caller (blocks-runtime detected on device)")
+                Logger.flash.info("Using full DFU: forceFullDfu requested by caller (blocks-runtime detected on device)")
             } else if forcedByPreviousFailure {
-                LogNotify.log("Using full DFU: previous partial flash failed - not attempting partial flash again until a flash succeeds")
+                Logger.flash.info("Using full DFU: previous partial flash failed - not attempting partial flash again until a flash succeeds")
             } else if !discoveredOptionalServices.contains(.partialFlashing) {
-                LogNotify.log("Using full DFU: partial flashing service not available on device")
+                Logger.flash.info("Using full DFU: partial flashing service not available on device")
             } else if !PartialFlashManager.isPartialFlashingEnabled {
-                LogNotify.log("Using full DFU: partial flashing disabled in settings")
+                Logger.flash.info("Using full DFU: partial flashing disabled in settings")
             } else {
-                LogNotify.log("Using full DFU: hex file does not support partial flashing (no magic marker)")
+                Logger.flash.info("Using full DFU: hex file does not support partial flashing (no magic marker)")
             }
 
             shouldRebootOnDisconnect = true
@@ -276,7 +277,7 @@ class FlashableBLECalliope: CalliopeAPI {
             fatalError("Firmware has disappeared somehow")
         }
 
-        LogNotify.log("Starting transfer with peripheral: \(peripheral)")
+        Logger.flash.debug("Starting transfer with peripheral: \(self.peripheral, privacy: .public)")
         uploader = initiator.start(target: peripheral)
     }
 
@@ -346,7 +347,7 @@ class FlashableBLECalliope: CalliopeAPI {
             self.partialFlashingStateLock.unlock()
             
             guard isActive else {
-                self.debugLog("Ignoring notification - not actively flashing")
+                Logger.flash.debug("Ignoring notification - not actively flashing")
                 return
             }
             
@@ -358,16 +359,18 @@ class FlashableBLECalliope: CalliopeAPI {
 
         if cancel {
             endTransmission()
-            updateCallback("Received cancel call")
+            Logger.flash.info("Received cancel call")
+            reportProgress()
             return
         }
 
-        updateCallback("Received notification from partial flashing service: \(value.hexEncodedString())", perBlock: true)
+        Logger.flash.debug("Received notification from partial flashing service: \(value.hexEncodedString(), privacy: .public)")
+        reportProgress()
 
         if value[0] == .STATUS {
             //requested the mode of the calliope
             let needsReboot = value[2] == .MODE_APPLICATION
-            LogNotify.log("[PartialFlash] Device mode: \(needsReboot ? "APPLICATION (needs reboot)" : "BLE (ready)")")
+            Logger.flash.info("[PartialFlash] Device mode: \(needsReboot ? "APPLICATION (needs reboot)" : "BLE (ready)", privacy: .public)")
             receivedStatus(needsReboot)
             return
         }
@@ -381,10 +384,11 @@ class FlashableBLECalliope: CalliopeAPI {
                                   UInt32(value[9])
             
             let hashHex = value[10..<18].map { String(format: "%02X", $0) }.joined()
-            LogNotify.log("[PartialFlash] Device DAL hash: \(hashHex)")
+            Logger.flash.debug("[PartialFlash] Device DAL hash: \(hashHex, privacy: .public)")
             
             dalHash = value[10..<18]
-            updateCallback("Dal region from \(value[2..<6].hexEncodedString()) to \(value[6..<10].hexEncodedString())")
+            Logger.flash.debug("Dal region from \(value[2..<6].hexEncodedString(), privacy: .public) to \(value[6..<10].hexEncodedString(), privacy: .public)")
+            reportProgress()
             receivedDalHash()
             return
         }
@@ -402,14 +406,14 @@ class FlashableBLECalliope: CalliopeAPI {
             currentProgramHash = value[10..<18]
             
             let hashHex = value[10..<18].map { String(format: "%02X", $0) }.joined()
-            LogNotify.log("[PartialFlash] Device program hash: \(hashHex)")
+            Logger.flash.debug("[PartialFlash] Device program hash: \(hashHex, privacy: .public)")
             
             receivedProgramHash()
             return
         }
 
         if value[0] == .REGION && value[1] == .EMBEDDED_REGION {
-            LogNotify.log("Soft region: \(value[2..<6].hexEncodedString()) to \(value[6..<10].hexEncodedString()) - hash: \(value[10..<18].hexEncodedString())")
+            Logger.flash.debug("Soft region: \(value[2..<6].hexEncodedString(), privacy: .public) to \(value[6..<10].hexEncodedString(), privacy: .public) - hash: \(value[10..<18].hexEncodedString(), privacy: .public)")
             receivedEmbedHash()
             return
         }
@@ -420,18 +424,19 @@ class FlashableBLECalliope: CalliopeAPI {
             blockTransmissionTimer = nil
             
             let blockDuration = currentBlockStartTime.map { Date().timeIntervalSince($0) } ?? 0
-            updateCallback("write status: \(Data([value[1]]).hexEncodedString()) (block took \(String(format: "%.3f", blockDuration))s)", perBlock: true)
+            Logger.flash.debug("write status: \(Data([value[1]]).hexEncodedString(), privacy: .public) (block took \(String(format: "%.3f", blockDuration), privacy: .public)s)")
+            reportProgress()
             
             if value[1] == .WRITE_FAIL {
-                LogNotify.log("Received WRITE_FAIL (0xAA), attempting retry")
+                Logger.flash.notice("Received WRITE_FAIL (0xAA), attempting retry")
                 resendPackages()
             } else if value[1] == .WRITE_SUCCESS {
-                debugLog("Received WRITE_SUCCESS (0xFF), proceeding to next block")
+                Logger.flash.debug("Received WRITE_SUCCESS (0xFF), proceeding to next block")
                 
                 // Update counters after successful transmission
                 startPackageNumber = startPackageNumber.addingReportingOverflow(UInt8(currentDataToFlash.count)).partialValue
                 linesFlashed += currentDataToFlash.count
-                debugLog("Transmitted \(linesFlashed) lines")
+                Logger.flash.debug("Transmitted \(self.linesFlashed, privacy: .public) lines")
                 
                 // Reset retry counter on success
                 currentBlockRetryCount = 0
@@ -439,11 +444,11 @@ class FlashableBLECalliope: CalliopeAPI {
                 
                 // This should only be called for full 4-packet blocks
                 // Incomplete blocks are handled immediately in sendNextPacketInBlock()
-                debugLog("Full block (\(currentDataToFlash.count) packets) ACK received, sending next block")
+                Logger.flash.debug("Full block (\(self.currentDataToFlash.count, privacy: .public) packets) ACK received, sending next block")
                 sendNextPackages()
             } else {
                 //we do not understand the response
-                LogNotify.log("Unknown write response: \(value[1]), falling back to full flash")
+                Logger.flash.error("Unknown write response: \(value[1], privacy: .public), falling back to full flash")
                 fallbackToFullFlash()
             }
             return
@@ -453,7 +458,7 @@ class FlashableBLECalliope: CalliopeAPI {
     func startPartialFlashing() {
         rebootingForPartialFlashing = false
         
-        LogNotify.log("[PartialFlash] Starting partial flash attempt")
+        Logger.flash.info("[PartialFlash] Starting partial flash attempt")
         // LogNotify.log("[PartialFlash] Checking prerequisites - file: \(file != nil), partialFlashingInfo: \(file?.partialFlashingInfo != nil)")
 
         guard let partialFlashingInfo = pendingPartialFlashingInfo,
@@ -505,8 +510,8 @@ class FlashableBLECalliope: CalliopeAPI {
         blockTransmissionTimer?.invalidate()
         blockTransmissionTimer = nil
         
-        // Now that state is reset, safe to call updateCallback
-        updateCallback("Start partial flashing")
+        // Now that state is reset, safe to call reportProgress
+        reportProgress()
         
         // debugLog("Starting partial flashing: \(totalPacketsToSend) packets to send")
 
@@ -522,29 +527,30 @@ class FlashableBLECalliope: CalliopeAPI {
         //     LogNotify.log("[PartialFlash] Hex file line count: \(partialData.lineCount)")
         // }
         
-        LogNotify.log("[PartialFlash] Querying device status...")
+        Logger.flash.debug("[PartialFlash] Querying device status...")
         send(command: .STATUS)
     }
 
     private func receivedDalHash() {
-        updateCallback("Received dal hash \(dalHash.hexEncodedString()), hash in hex file is \(hexFileHash.hexEncodedString())")
+        Logger.flash.debug("Received dal hash \(self.dalHash.hexEncodedString(), privacy: .public), hash in hex file is \(self.hexFileHash.hexEncodedString(), privacy: .public)")
+        reportProgress()
         
         // Check 1: DAL hash must match between device and hex file
         guard dalHash == hexFileHash else {
-            LogNotify.log("[PartialFlash] DAL hash mismatch - device: \(dalHash.hexEncodedString()), file: \(hexFileHash.hexEncodedString()) - falling back to full DFU")
+            Logger.flash.notice("[PartialFlash] DAL hash mismatch - device: \(self.dalHash.hexEncodedString(), privacy: .public), file: \(self.hexFileHash.hexEncodedString(), privacy: .public) - falling back to full DFU")
             fallbackToFullFlash()
             return
         }
         
-        LogNotify.log("[PartialFlash] DAL hash validated")
+        Logger.flash.info("[PartialFlash] DAL hash validated")
 
         // Device is in BLE mode and DAL verified, continue with embedded region
         send(command: .REGION, value: Data([.EMBEDDED_REGION]))
     }
 
     func receivedStatus(_ needsRebootIntoBLEOnlyMode: Bool) {
-        LogNotify.log("[PartialFlash] Received status: needsReboot=\(needsRebootIntoBLEOnlyMode)")
-        updateCallback("Received mode of Calliope mini, needs reboot: \(needsRebootIntoBLEOnlyMode)")
+        Logger.flash.debug("[PartialFlash] Received status: needsReboot=\(needsRebootIntoBLEOnlyMode, privacy: .public)")
+        reportProgress()
         if needsRebootIntoBLEOnlyMode {
             shouldRebootOnDisconnect = true
             rebootingForPartialFlashing = true
@@ -566,12 +572,14 @@ class FlashableBLECalliope: CalliopeAPI {
     }
 
     private func receivedEmbedHash() {
-        updateCallback("Received embed hash")
+        Logger.flash.debug("Received embed hash")
+        reportProgress()
         send(command: .REGION, value: Data([.PROGRAM_REGION]))
     }
 
     private func receivedProgramHash() {
-        updateCallback("Received program hash \(hexProgramHash.hexEncodedString())")
+        Logger.flash.debug("Received program hash \(self.hexProgramHash.hexEncodedString(), privacy: .public)")
+        reportProgress()
         
         // Validate addresses match between device and hex file
         // This prevents partial flashing when device has stale metadata from previous flash
@@ -587,23 +595,23 @@ class FlashableBLECalliope: CalliopeAPI {
         // This is the primary validation - matching Android implementation
         // Note: We do NOT compare DAL end addresses (Android ignores this too)
         if deviceCodeStartAddress != hexFileCodeStartAddress {
-            LogNotify.log("[PartialFlash] Code start mismatch - hex: 0x\(String(format: "%X", hexFileCodeStartAddress)), device: 0x\(String(format: "%X", deviceCodeStartAddress)) - falling back to full DFU")
+            Logger.flash.notice("[PartialFlash] Code start mismatch - hex: 0x\(String(format: "%X", hexFileCodeStartAddress), privacy: .public), device: 0x\(String(format: "%X", self.deviceCodeStartAddress), privacy: .public) - falling back to full DFU")
             fallbackToFullFlash()
             return
         }
         
-        LogNotify.log("[PartialFlash] Address validation passed")
+        Logger.flash.info("[PartialFlash] Address validation passed")
         
         // Always proceed with partial flash (even if hashes match)
         // Note: Android never checks the program region hash value — if DAL hash and addresses match, flash.
-        LogNotify.log("[PartialFlash] Starting partial flash - \(partialFlashData.lineCount) lines to flash")
-        updateCallback("Partial flashing starts sending new program to Calliope mini")
+        Logger.flash.info("[PartialFlash] Starting partial flash - \(partialFlashData.lineCount, privacy: .public) lines to flash")
+        reportProgress()
         startPackageNumber = 0
         
         // Set flag to indicate we're starting the transfer
         // Once set, we won't fallback to full DFU
         hasPartialFlashStartedTransfer = true
-        LogNotify.log("[PartialFlash] Transfer started - full DFU fallback now disabled")
+        Logger.flash.debug("[PartialFlash] Transfer started - full DFU fallback now disabled")
         
         sendNextPackages()
     }
@@ -626,7 +634,7 @@ class FlashableBLECalliope: CalliopeAPI {
         
         // Check if we're done - no more data to send
         if currentDataToFlash.count == 0 {
-            debugLog("No more data to send, ending transmission")
+            Logger.flash.debug("No more data to send, ending transmission")
             endTransmission()
             return
         }
@@ -635,7 +643,7 @@ class FlashableBLECalliope: CalliopeAPI {
         // Device firmware expects blocks of 4 packets
         if currentDataToFlash.count < 4 {
             let paddingCount = 4 - currentDataToFlash.count
-            debugLog("Padding last block with \(paddingCount) packets of 0xFF")
+            Logger.flash.debug("Padding last block with \(paddingCount, privacy: .public) packets of 0xFF")
             let paddingData = Data(repeating: 0xFF, count: 16)
             for _ in 0..<paddingCount {
                 // Use address 0x0000 for padding packets (they'll be ignored by device)
@@ -665,13 +673,13 @@ class FlashableBLECalliope: CalliopeAPI {
         currentBlockRetryCount += 1
         
         if currentBlockRetryCount > maxBlockRetries {
-            LogNotify.log("Max retries (\(maxBlockRetries)) exceeded for block, falling back to full flash")
+            Logger.flash.error("Max retries (\(self.maxBlockRetries, privacy: .public)) exceeded for block, falling back to full flash")
             fallbackToFullFlash()
             return
         }
         
-        LogNotify.log("Retrying block transmission (attempt \(currentBlockRetryCount)/\(maxBlockRetries))")
-        updateCallback("Retry #\(currentBlockRetryCount): Resending \(currentDataToFlash.count) packets")
+        Logger.flash.notice("Retrying block transmission (attempt \(self.currentBlockRetryCount, privacy: .public)/\(self.maxBlockRetries, privacy: .public))")
+        reportProgress()
         
         // Reset packet send index and retry same block
         currentBlockSendIndex = 0
@@ -691,8 +699,8 @@ class FlashableBLECalliope: CalliopeAPI {
     }
     
     private func handleBlockTimeout() {
-        LogNotify.log("Block transmission timeout (\(blockTimeout)s) - no response from device")
-        updateCallback("Timeout waiting for device response")
+        Logger.flash.error("Block transmission timeout (\(self.blockTimeout, privacy: .public)s) - no response from device")
+        reportProgress()
         
         // Treat timeout as failure and retry
         resendPackages()
@@ -705,7 +713,7 @@ class FlashableBLECalliope: CalliopeAPI {
                 // Buffer full - wait for peripheralIsReady callback instead of polling
                 if !isWaitingForBufferReady {
                     isWaitingForBufferReady = true
-                    debugLog("Buffer full before block start, waiting for peripheralIsReady callback...")
+                    Logger.flash.debug("Buffer full before block start, waiting for peripheralIsReady callback...")
                     
                     // Register callback for efficiency
                     registerBufferReadyCallback { [weak self] in
@@ -722,7 +730,7 @@ class FlashableBLECalliope: CalliopeAPI {
                         
                         // Check if buffer cleared
                         if self.peripheral.canSendWriteWithoutResponse {
-                            self.debugLog("Buffer cleared via fallback polling (block start) - proceeding")
+                            Logger.flash.debug("Buffer cleared via fallback polling (block start) - proceeding")
                             self.isWaitingForBufferReady = false
                             self.flowControlRetryCount = 0
                             self.bufferCheckFallbackTimer?.invalidate()
@@ -736,7 +744,8 @@ class FlashableBLECalliope: CalliopeAPI {
             }
         }
         
-        updateCallback("Sending \(currentDataToFlash.count) packages, beginning at \(startPackageNumber)", perBlock: true)
+        Logger.flash.debug("Sending \(self.currentDataToFlash.count, privacy: .public) packages, beginning at \(self.startPackageNumber, privacy: .public)")
+        reportProgress()
         
         // Prepare packets to send
         packetsToSend = currentDataToFlash.enumerated().map { ($0.offset, $0.element) }
@@ -751,7 +760,7 @@ class FlashableBLECalliope: CalliopeAPI {
         // Check if we've sent all packets in this block
         guard currentBlockSendIndex < packetsToSend.count else {
             // All 4 packets sent (including padding if needed) - wait for device ACK
-            debugLog("All \(packetsToSend.count) packets sent, waiting for device response")
+            Logger.flash.debug("All \(self.packetsToSend.count, privacy: .public) packets sent, waiting for device response")
             return
         }
         
@@ -764,7 +773,7 @@ class FlashableBLECalliope: CalliopeAPI {
                 // Buffer full - wait for peripheralIsReady callback
                 if !isWaitingForBufferReady {
                     isWaitingForBufferReady = true
-                    debugLog("Buffer full for packet \(index), waiting for peripheralIsReady callback...")
+                    Logger.flash.debug("Buffer full for packet \(index, privacy: .public), waiting for peripheralIsReady callback...")
                     
                     // Register callback for efficiency
                     registerBufferReadyCallback { [weak self] in
@@ -782,7 +791,7 @@ class FlashableBLECalliope: CalliopeAPI {
                         
                         // Check if buffer cleared
                         if self.peripheral.canSendWriteWithoutResponse {
-                            self.debugLog("Buffer cleared via fallback polling - proceeding")
+                            Logger.flash.debug("Buffer cleared via fallback polling - proceeding")
                             self.isWaitingForBufferReady = false
                             self.flowControlRetryCount = 0
                             self.bufferCheckFallbackTimer?.invalidate()
@@ -802,7 +811,7 @@ class FlashableBLECalliope: CalliopeAPI {
         let packageNumber = Data([currentPacketNumber])
         let writeData = packageAddress + packageNumber + package.data
         
-        debugLog("Sending packet \(currentPacketNumber) (\(currentBlockSendIndex + 1)/\(packetsToSend.count))")
+        Logger.flash.debug("Sending packet \(currentPacketNumber, privacy: .public) (\(self.currentBlockSendIndex + 1, privacy: .public)/\(self.packetsToSend.count, privacy: .public))")
         send(command: .WRITE, value: writeData)
         
         // Move to next packet
@@ -823,13 +832,14 @@ class FlashableBLECalliope: CalliopeAPI {
         let duration = partialFlashStartTime.map { Date().timeIntervalSince($0) } ?? 0
         let avgSpeed = duration > 0 ? Double(linesFlashed * 16) / duration : 0
         
-        updateCallback("Partial flashing done in \(String(format: "%.2f", duration))s (\(Int(avgSpeed)) bytes/s)")
-        debugLog("Transmission complete: \(linesFlashed) packets in \(String(format: "%.2f", duration))s")
+        Logger.flash.notice("Partial flashing done in \(String(format: "%.2f", duration), privacy: .public)s (\(Int(avgSpeed), privacy: .public) bytes/s)")
+        reportProgress()
+        Logger.flash.debug("Transmission complete: \(self.linesFlashed, privacy: .public) packets in \(String(format: "%.2f", duration), privacy: .public)s")
         
         
         // Send TRANSMISSION_END before cleaning up state
-        debugLog("Sending TRANSMISSION_END (0x02) command")
-        updateCallback("Sending end of transmission command...")
+        Logger.flash.debug("Sending TRANSMISSION_END (0x02) command")
+        reportProgress()
         send(command: .TRANSMISSION_END)
         
         // Clean up flow control
@@ -846,7 +856,7 @@ class FlashableBLECalliope: CalliopeAPI {
         
         // Clear failure flag on successful completion
         FlashableBLECalliope.lastPartialFlashFailed = false
-        LogNotify.log("[PartialFlash] ✅ Partial flash completed successfully, cleared failure flag")
+        Logger.flash.info("[PartialFlash] ✅ Partial flash completed successfully, cleared failure flag")
         
         // Per BLE partial flash protocol, device firmware should:
         // 1. Process TRANSMISSION_END command
@@ -854,7 +864,8 @@ class FlashableBLECalliope: CalliopeAPI {
         // 3. Automatically disconnect and reboot into application mode
         // Give device time to process and initiate reboot before signaling completion.
         // Android implementation waits 100ms then explicitly disconnects.
-        updateCallback("Waiting for device to reboot into application mode...")
+        Logger.flash.info("Waiting for device to reboot into application mode...")
+        reportProgress()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             self?.statusDelegate?.dfuStateDidChange(to: .completed)
         }
@@ -865,23 +876,23 @@ class FlashableBLECalliope: CalliopeAPI {
 
     private func send(command: UInt8, value: Data = Data()) {
         let commandData = Data([command]) + value
-        debugLog("Sending command: 0x\(String(format: "%02X", command)) with \(value.count) bytes of data")
+        Logger.flash.debug("Sending command: 0x\(String(format: "%02X", command), privacy: .public) with \(value.count, privacy: .public) bytes of data")
         do {
             try writeWithoutResponse(commandData, for: .partialFlashing)
-            debugLog("Command 0x\(String(format: "%02X", command)) sent successfully")
+            Logger.flash.debug("Command 0x\(String(format: "%02X", command), privacy: .public) sent successfully")
         } catch {
-            LogNotify.log("Write failed for command 0x\(String(format: "%02X", command)): \(error.localizedDescription)")
+            Logger.flash.error("Write failed for command 0x\(String(format: "%02X", command), privacy: .public): \(error.localizedDescription, privacy: .public)")
             fallbackToFullFlash()
         }
     }
 
     private func fallbackToFullFlash() {
-        LogNotify.log("[PartialFlash] ⚠️ Falling back to full DFU")
+        Logger.flash.notice("[PartialFlash] ⚠️ Falling back to full DFU")
         
         // Check if we've already started transferring partial flash data
         // If so, don't fallback to full DFU - user should retry
         if hasPartialFlashStartedTransfer {
-            LogNotify.log("[PartialFlash] Transfer already started - not falling back to full DFU")
+            Logger.flash.info("[PartialFlash] Transfer already started - not falling back to full DFU")
             shouldRebootOnDisconnect = false
             
             // Clean up partial flashing state
@@ -926,7 +937,7 @@ class FlashableBLECalliope: CalliopeAPI {
         // Stop listening to partial flash characteristic notifications
         if let partialFlashChar = getCBCharacteristic(.partialFlashing) {
             peripheral.setNotifyValue(false, for: partialFlashChar)
-            LogNotify.log("[PartialFlash] Disabled notifications for partial flashing characteristic")
+            Logger.flash.debug("[PartialFlash] Disabled notifications for partial flashing characteristic")
         }
         
         // Clear data to prevent any lingering references
@@ -936,20 +947,21 @@ class FlashableBLECalliope: CalliopeAPI {
         
         // Add a small delay to ensure cleanup completes and any in-flight packets are cleared
         // This prevents simultaneous partial flash packets + full DFU commands
-        updateCallback("Partial flash failed, switching to full DFU...")
+        Logger.flash.notice("Partial flash failed, switching to full DFU...")
+        reportProgress()
         
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             guard let self = self else { return }
             
-            LogNotify.log("[PartialFlash] Starting full DFU after cleanup delay")
-            self.updateCallback("Starting full DFU flash")
+            Logger.flash.info("[PartialFlash] Starting full DFU after cleanup delay")
+            self.reportProgress()
             
             // Without it the DFU-mode reboot takes the plain reconnect path, which replaces this calliope mid-DFU.
             self.shouldRebootOnDisconnect = true
             do {
                 try self.startFullFlashing()
             } catch {
-                LogNotify.log("Full flashing failed: \(error.localizedDescription)")
+                Logger.flash.error("Full flashing failed: \(error.localizedDescription, privacy: .public)")
                 _ = self.cancelUpload()
             }
         }
@@ -957,14 +969,7 @@ class FlashableBLECalliope: CalliopeAPI {
 
     //MARK: partial flashing callbacks to GUI
 
-    private func updateCallback(_ logMessage: String, perBlock: Bool = false) {
-        if perBlock {
-            debugLog(logMessage)
-        } else {
-            LogNotify.log("[PartialFlash] \(logMessage)")
-        }
-        logReceiver?.logWith(.info, message: logMessage)
-        
+    private func reportProgress() {
         let total = max(partialFlashData?.lineCount ?? 1, 1)  // Avoid division by zero
         // Cap progress at 100% (linesFlashed can exceed total due to block padding)
         let progressPercent = min(100, Int(floor(Double(linesFlashed * 100) / Double(total))))
@@ -991,23 +996,11 @@ class FlashableBLECalliope: CalliopeAPI {
             avgSpeedBytesPerSecond: avgSpeed
         )
     }
-    
-    // MARK: Debug logging
-    // Logs every packet and block; enable only while debugging partial flashing.
-    private static let verbosePartialFlashLogging = false
-
-    private func debugLog(_ message: String) {
-        #if DEBUG
-        guard Self.verbosePartialFlashLogging else { return }
-        let timestamp = Date().timeIntervalSince1970
-        LogNotify.log("[PF-\(String(format: "%.3f", timestamp))] \(message)")
-        #endif
-    }
 
     //MARK: dfu delegate
 
     override func dfuStateDidChange(to state: DFUState) {
-        LogNotify.log("DFU State changed to: \(state)")
+        Logger.flash.debug("DFU State changed to: \(String(describing: state), privacy: .public)")
         
         switch state {
         case .starting:
@@ -1015,7 +1008,7 @@ class FlashableBLECalliope: CalliopeAPI {
             
         case .completed:
             // DFU erfolgreich abgeschlossen
-            LogNotify.log("DFU completed successfully!")
+            Logger.flash.notice("DFU completed successfully!")
             rebootingIntoDFUMode = false
             dfuCompletedAwaitingReconnect = true
             // WICHTIG: shouldRebootOnDisconnect auf true setzen damit Reconnect funktioniert
@@ -1024,12 +1017,12 @@ class FlashableBLECalliope: CalliopeAPI {
             // state a previously failed partial flash left behind is gone.
             if FlashableBLECalliope.lastPartialFlashFailed {
                 FlashableBLECalliope.lastPartialFlashFailed = false
-                LogNotify.log("[PartialFlash] Cleared failure flag after successful full DFU")
+                Logger.flash.debug("[PartialFlash] Cleared failure flag after successful full DFU")
             }
             
             
         case .aborted:
-            LogNotify.log("DFU was aborted")
+            Logger.flash.notice("DFU was aborted")
             rebootingIntoDFUMode = false
             shouldRebootOnDisconnect = false
             dfuCompletedAwaitingReconnect = false
@@ -1037,7 +1030,7 @@ class FlashableBLECalliope: CalliopeAPI {
         case .disconnecting:
             // Der Calliope trennt sich nach DFU
             if dfuCompletedAwaitingReconnect {
-                LogNotify.log("DFU disconnecting after successful flash - reconnect expected")
+                Logger.flash.info("DFU disconnecting after successful flash - reconnect expected")
                 // shouldRebootOnDisconnect bleibt true für Reconnect
             }
             
@@ -1049,7 +1042,7 @@ class FlashableBLECalliope: CalliopeAPI {
     }
 
     override func dfuError(_ error: NordicDFU.DFUError, didOccurWithMessage message: String) {
-        LogNotify.log("DFU Error: \(error) - \(message)")
+        Logger.flash.error("DFU Error: \(String(describing: error), privacy: .public) - \(message, privacy: .public)")
         rebootingIntoDFUMode = false
         shouldRebootOnDisconnect = false
         dfuCompletedAwaitingReconnect = false
@@ -1113,16 +1106,16 @@ class CalliopeV1AndV2: FlashableBLECalliope {
                                 self.transferFirmware()
                             }
                         case .failure(_):
-                            LogNotify.log("Could not start DFU mode. Full Flashing failed.", level: LogNotify.LEVEL.ERROR)
+                            Logger.flash.error("Could not start DFU mode. Full Flashing failed.")
                             _ = self.cancelUpload()
                         }
                     })}
                 catch {
-                    LogNotify.log("Could not start DFU mode. Full Flashing failed.", level: LogNotify.LEVEL.ERROR)
+                    Logger.flash.error("Could not start DFU mode. Full Flashing failed.")
                     _ = self.cancelUpload()
                 }
             case .failure(_):
-                LogNotify.log("Could not prepare pairing. Full Flashing failed.", level: LogNotify.LEVEL.ERROR)
+                Logger.flash.error("Could not prepare pairing. Full Flashing failed.")
                 _ = self.cancelUpload()
 
             }

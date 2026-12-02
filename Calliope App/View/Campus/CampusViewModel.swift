@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import os
 
 final class CampusViewModel: ObservableObject, Alertable {
     let editor: CampusEditor
@@ -21,7 +22,7 @@ final class CampusViewModel: ObservableObject, Alertable {
     }
 
     init(settings: SettingsStore) {
-        LogNotify.debug("Opening campus at \(settings.campusUrl, default: "missing url")")
+        Logger.editor.debug("Opening campus at \(settings.campusUrl?.absoluteString ?? "missing url", privacy: .public)")
         editor = CampusEditor(campusUrl: settings.campusUrl)
     }
 }

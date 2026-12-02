@@ -7,6 +7,7 @@
 //
 
 import GRDB
+import os
 
 struct Chart: Codable, FetchableRecord, PersistableRecord,
     Identifiable, Hashable
@@ -35,7 +36,7 @@ struct Chart: Codable, FetchableRecord, PersistableRecord,
                 tmpChart?.id = db.lastInsertedRowID
             }
         } catch {
-            LogNotify.log("Failed to insert project: \(error)")
+            Logger.data.error("Failed to insert project: \(error, privacy: .public)")
         }
         DatabaseManager.notifyChange()
         return tmpChart
@@ -43,10 +44,7 @@ struct Chart: Codable, FetchableRecord, PersistableRecord,
 
     static func setSensorType(chart: Chart) {
         guard chart.sensorType != nil else {
-            LogNotify.log(
-                "Tried to set sensor type, but no sensor type given.",
-                level: LogNotify.LEVEL.ERROR
-            )
+            Logger.data.error("Tried to set sensor type, but no sensor type given.")
             return
         }
         do {
@@ -54,7 +52,7 @@ struct Chart: Codable, FetchableRecord, PersistableRecord,
                 try chart.update(db)
             }
         } catch {
-            LogNotify.log("Error setting the sensor type of chart: \(error)")
+            Logger.data.error("Error setting the sensor type of chart: \(error, privacy: .public)")
         }
     }
 
@@ -68,7 +66,7 @@ struct Chart: Codable, FetchableRecord, PersistableRecord,
                 })
             }
         } catch {
-            LogNotify.log("Error fetching charts data from database: \(error)")
+            Logger.data.error("Error fetching charts data from database: \(error, privacy: .public)")
             return retrievedCharts
         }
         return retrievedCharts
@@ -78,10 +76,10 @@ struct Chart: Codable, FetchableRecord, PersistableRecord,
         do {
             try DatabaseManager.shared.databaseQueue?.write { db in
                 try Chart.deleteOne(db, key: id)
-                LogNotify.log("Deleted chart with id \(id ?? nil ?? 0)")
+                Logger.data.debug("Deleted chart with id \(id ?? nil ?? 0, privacy: .public)")
             }
         } catch {
-            LogNotify.log("Error deleting chart: \(error)")
+            Logger.data.error("Error deleting chart: \(error, privacy: .public)")
         }
     }
 }
@@ -95,6 +93,6 @@ extension Chart {
             t.column("groupsId", .double).notNull()
             t.foreignKey(["groupsId"], references: "groups", onDelete: .cascade)
         }
-        LogNotify.log("project table created")
+        Logger.data.debug("project table created")
     }
 }

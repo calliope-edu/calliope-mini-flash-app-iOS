@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 extension String: LocalizedError {
     public var errorDescription: String? { return self }
@@ -58,7 +59,7 @@ extension String {
                 String(self[Range($0.range, in: self)!])
             }
 		} catch {
-            LogNotify.log("error while matching regex \(regex) to string \(self.truncate(length: 80))")
+            Logger.app.error("error while matching regex \(regex, privacy: .public) to string \(self.truncate(length: 80), privacy: .public)")
 			return []
 		}
 	}

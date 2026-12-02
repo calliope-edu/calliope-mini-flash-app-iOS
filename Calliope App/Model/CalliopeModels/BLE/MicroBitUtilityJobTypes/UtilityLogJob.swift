@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 class UtilityLogJob: UtilityJobProtocol {
     var id: UInt8
@@ -55,7 +56,7 @@ class UtilityLogJob: UtilityJobProtocol {
 
     func start() throws {
         guard jobState == .Initial && protocolState == .LogLength else {
-            LogNotify.log("Expected job to be in state \(UtilityJobState.External.Initial), yet is in \(jobState)")
+            Logger.data.error("Expected job to be in state \(String(describing: UtilityJobState.External.Initial), privacy: .public), yet is in \(String(describing: self.jobState), privacy: .public)")
             return
         }
 
@@ -63,7 +64,7 @@ class UtilityLogJob: UtilityJobProtocol {
             id = id < 0xF0 ? id + 0x10 : 0x00
             subId = 0
             let request = buildRequest(id, BLEDataTypes.UtilityRequest.Type_.LOG_LENGTH.rawValue, format.rawValue)
-            LogNotify.log("LogLengthRequest(0x\(request.hexEncodedString()))")
+            Logger.data.debug("LogLengthRequest(0x\(request.hexEncodedString(), privacy: .public))")
             try sendResponse(request)
         } catch {
             abort(due: .BleError)
@@ -192,7 +193,7 @@ class UtilityLogJob: UtilityJobProtocol {
             batchSize,
             logLength!)
 
-        LogNotify.log("LogDataRequest(0x\(request.hexEncodedString()))")
+        Logger.data.debug("LogDataRequest(0x\(request.hexEncodedString(), privacy: .public))")
         return request
     }
 
@@ -202,7 +203,7 @@ class UtilityLogJob: UtilityJobProtocol {
         }
 
         timeoutDispatch = delay(time: 2.0) { [self] in
-            LogNotify.log("Job abort due to timeout")
+            Logger.data.error("Job abort due to timeout")
             abort(due: .BleError)
         }
     }

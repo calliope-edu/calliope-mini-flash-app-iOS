@@ -9,6 +9,7 @@
 import Foundation
 import MapKit
 import SwiftUI
+import os
 
 struct DataPoint {
     let x: Double
@@ -449,7 +450,7 @@ class ChartViewModel: ObservableObject, Identifiable {
             queue: nil,
             using: { [weak self] (_) in
                 DispatchQueue.main.async {
-                    LogNotify.log("Received usage ready Notification")
+                    Logger.data.debug("Received usage ready Notification")
                     self?.updateAvailableSensors()
                     self?.updateCanRecord()
                 }

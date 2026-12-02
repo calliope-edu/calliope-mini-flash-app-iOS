@@ -11,4 +11,5 @@ extension Logger {
     static let editor = Logger(subsystem: subsystem, category: "Editor")
     static let hex = Logger(subsystem: subsystem, category: "Hex")
     static let usb = Logger(subsystem: subsystem, category: "USB")
+    static let data = Logger(subsystem: subsystem, category: "Data")
 }
