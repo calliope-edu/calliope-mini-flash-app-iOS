@@ -145,7 +145,15 @@ extension FlashJob: DFUProgressDelegate, DFUServiceDelegate, LoggerDelegate {
     }
 
     func logWith(_ level: LogLevel, message: String) {
-        LogNotify.log("DFU Message: \(message)")
+        // Lower levels log every packet and would evict everything else from the shared log buffer.
+        switch level {
+        case .warning:
+            LogNotify.log("DFU Warning: \(message)")
+        case .error:
+            LogNotify.log("DFU Error: \(message)", level: .ERROR)
+        default:
+            break
+        }
     }
 
     func dfuStateDidChange(to state: DFUState) {

@@ -362,7 +362,7 @@ class FlashableBLECalliope: CalliopeAPI {
             return
         }
 
-        updateCallback("Received notification from partial flashing service: \(value.hexEncodedString())")
+        updateCallback("Received notification from partial flashing service: \(value.hexEncodedString())", perBlock: true)
 
         if value[0] == .STATUS {
             //requested the mode of the calliope
@@ -420,7 +420,7 @@ class FlashableBLECalliope: CalliopeAPI {
             blockTransmissionTimer = nil
             
             let blockDuration = currentBlockStartTime.map { Date().timeIntervalSince($0) } ?? 0
-            updateCallback("write status: \(Data([value[1]]).hexEncodedString()) (block took \(String(format: "%.3f", blockDuration))s)")
+            updateCallback("write status: \(Data([value[1]]).hexEncodedString()) (block took \(String(format: "%.3f", blockDuration))s)", perBlock: true)
             
             if value[1] == .WRITE_FAIL {
                 LogNotify.log("Received WRITE_FAIL (0xAA), attempting retry")
@@ -736,7 +736,7 @@ class FlashableBLECalliope: CalliopeAPI {
             }
         }
         
-        updateCallback("Sending \(currentDataToFlash.count) packages, beginning at \(startPackageNumber)")
+        updateCallback("Sending \(currentDataToFlash.count) packages, beginning at \(startPackageNumber)", perBlock: true)
         
         // Prepare packets to send
         packetsToSend = currentDataToFlash.enumerated().map { ($0.offset, $0.element) }
@@ -957,7 +957,12 @@ class FlashableBLECalliope: CalliopeAPI {
 
     //MARK: partial flashing callbacks to GUI
 
-    private func updateCallback(_ logMessage: String) {
+    private func updateCallback(_ logMessage: String, perBlock: Bool = false) {
+        if perBlock {
+            debugLog(logMessage)
+        } else {
+            LogNotify.log("[PartialFlash] \(logMessage)")
+        }
         logReceiver?.logWith(.info, message: logMessage)
         
         let total = max(partialFlashData?.lineCount ?? 1, 1)  // Avoid division by zero
@@ -988,8 +993,12 @@ class FlashableBLECalliope: CalliopeAPI {
     }
     
     // MARK: Debug logging
+    // Logs every packet and block; enable only while debugging partial flashing.
+    private static let verbosePartialFlashLogging = false
+
     private func debugLog(_ message: String) {
         #if DEBUG
+        guard Self.verbosePartialFlashLogging else { return }
         let timestamp = Date().timeIntervalSince1970
         LogNotify.log("[PF-\(String(format: "%.3f", timestamp))] \(message)")
         #endif
