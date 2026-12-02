@@ -48,13 +48,6 @@ final class FlashJob {
         }
     }
 
-    func cancel() {
-        guard !isEnded else { return }
-        _ = target.cancelUpload()
-        end()
-        emit(.cancelled)
-    }
-
     func connectionLost() {
         fail(.connectionLost)
     }

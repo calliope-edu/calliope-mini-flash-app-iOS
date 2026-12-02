@@ -57,8 +57,4 @@ final class FlashService {
         activeJob = job
         job.start()
     }
-
-    func cancel() {
-        activeJob?.cancel()
-    }
 }

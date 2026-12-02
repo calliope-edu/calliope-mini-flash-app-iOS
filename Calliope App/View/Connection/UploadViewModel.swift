@@ -41,6 +41,8 @@ final class UploadViewModel: ObservableObject {
     private let resultDisplayDuration: TimeInterval
 
     private var cancelAction: (() -> Void)?
+    // Flashes pass none: an interrupted transfer can leave the Calliope without a runnable program.
+    var canCancel: Bool { cancelAction != nil }
     // The flash whose progress is on screen; nil while the panel shows something else or nothing.
     private var progressFlashID: UUID?
     private var connectionLostSubscription: AnyCancellable?
@@ -119,14 +121,9 @@ final class UploadViewModel: ObservableObject {
             switch event {
             case .progress(let value):
                 if self.progressFlashID != flashID {
-                    // FlashService already dropped the previous flash; cancelling now would hit this one.
-                    if self.progressFlashID != nil {
-                        self.cancelAction = nil
-                    }
                     self.startProgress(
                         isIndeterminate: value == nil,
-                        statusText: value == nil ? NSLocalizedString("Transferring to Calliope", comment: "") : "",
-                        cancel: { [weak self] in self?.flashService.cancel() }
+                        statusText: value == nil ? NSLocalizedString("Transferring to Calliope", comment: "") : ""
                     )
                     self.progressFlashID = flashID
                 } else if let value {

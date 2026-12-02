@@ -82,18 +82,28 @@ final class UploadViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.transferResult)
     }
 
-    func testCancelShowsFailureAndCancelsTheFlash() {
-        let device = connectDevice()
-        let viewModel = makeViewModel(resultDisplayDuration: 60)
+    func testFlashCannotBeCancelled() {
+        _ = connectDevice()
+        let viewModel = makeViewModel()
 
         viewModel.uploadWithoutConfirmation(FakeHex())
         drainMainQueue()
+
+        XCTAssertTrue(viewModel.isUploading)
+        XCTAssertFalse(viewModel.canCancel)
+    }
+
+    func testCancelShowsFailureAndRunsTheJobsCancelAction() {
+        let viewModel = makeViewModel(resultDisplayDuration: 60)
+        var cancelCount = 0
+
+        viewModel.startProgress(cancel: { cancelCount += 1 })
+        XCTAssertTrue(viewModel.canCancel)
         viewModel.cancel()
-        drainMainQueue()
 
         XCTAssertTrue(viewModel.isUploading)
         XCTAssertEqual(viewModel.transferResult, .failed)
-        XCTAssertEqual(device.cancelCount, 1)
+        XCTAssertEqual(cancelCount, 1)
     }
 
     func testFailureAlertIsPresentedOnlyAfterTheResult() {

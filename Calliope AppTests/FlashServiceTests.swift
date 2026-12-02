@@ -45,16 +45,6 @@ final class FlashServiceTests: XCTestCase {
         flash(FakeHex(hexTypes: [.v2]))
 
         XCTAssertEqual(receivedEvents(), ["failed(incompatibleHex)"])
-        XCTAssertEqual(device.cancelCount, 0)
-    }
-
-    func testCancelIgnoresTheDevicesLateAbort() {
-        flash()
-        service.cancel()
-        device.reportState(.aborted)
-
-        XCTAssertEqual(receivedEvents(), ["progress(0.0)", "cancelled"])
-        XCTAssertEqual(device.cancelCount, 1)
     }
 
     func testNewFlashIsRejectedWhileOneIsRunning() {
@@ -67,7 +57,6 @@ final class FlashServiceTests: XCTestCase {
 
         XCTAssertEqual(receivedEvents(), ["failed(alreadyFlashing)"])
         XCTAssertEqual(firstEvents, ["progress(0.0)", "progress(0.8)", "completed"])
-        XCTAssertEqual(device.cancelCount, 0)
     }
 
     func testNewFlashIsAcceptedOnceThePreviousOneEnded() {
