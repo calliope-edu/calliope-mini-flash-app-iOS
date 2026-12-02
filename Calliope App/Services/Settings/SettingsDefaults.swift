@@ -32,7 +32,7 @@ enum SettingsDefaults {
     static let robertaEnabled = true
     static let arcadeEnabled = true
     static let playgroundsEnabled = UIDevice.current.userInterfaceIdiom != .phone
-    static let microPythonEnabled = UIDevice.current.userInterfaceIdiom != .phone
+    static let microPythonEnabled = true
 
 
     static let restoreLastMatrixEnabled = true

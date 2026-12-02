@@ -23,4 +23,5 @@ final class FakeSettingsStore: SettingsStore {
     var isMakeCodeEnabled = true
     var isRobertaEnabled = true
     var isArcadeEnabled = true
+    var isMicroPythonEnabled = true
 }

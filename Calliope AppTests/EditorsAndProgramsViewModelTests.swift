@@ -46,6 +46,14 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.editors.map(\.name), ["Calliope mini Blocks", "MakeCode", "Scan", "Micropython"])
     }
 
+    func testDisabledMicroPythonIsHidden() {
+        settings.isMicroPythonEnabled = false
+
+        let viewModel = makeViewModel()
+
+        XCTAssertEqual(viewModel.editors.map(\.name), ["Calliope mini Blocks", "MakeCode", "Scan", "Arcade", "Open Roberta Lab"])
+    }
+
     func testChangedSettingsUpdateTheEditors() {
         let viewModel = makeViewModel()
         let updated = expectation(description: "editors updated")

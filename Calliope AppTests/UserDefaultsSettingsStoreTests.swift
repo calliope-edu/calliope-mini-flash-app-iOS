@@ -130,15 +130,18 @@ final class UserDefaultsSettingsStoreTests: XCTestCase {
         defaults.set(false, forKey: SettingsKey.makeCode.rawValue)
         defaults.set(false, forKey: SettingsKey.roberta.rawValue)
         defaults.set(false, forKey: SettingsKey.arcade.rawValue)
+        defaults.set(false, forKey: SettingsKey.microPython.rawValue)
 
         XCTAssertFalse(store.isMakeCodeEnabled)
         XCTAssertFalse(store.isRobertaEnabled)
         XCTAssertFalse(store.isArcadeEnabled)
+        XCTAssertFalse(store.isMicroPythonEnabled)
     }
 
     func testEditorsAreEnabledByDefault() {
         XCTAssertTrue(store.isMakeCodeEnabled)
         XCTAssertTrue(store.isRobertaEnabled)
         XCTAssertTrue(store.isArcadeEnabled)
+        XCTAssertTrue(store.isMicroPythonEnabled)
     }
 }
