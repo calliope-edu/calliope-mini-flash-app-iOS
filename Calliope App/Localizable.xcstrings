@@ -2490,13 +2490,13 @@
         }
       }
     },
-    "Select Sensor" : {
+    "Select Data Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor Auswählen"
+            "value" : "Datentyp auswählen"
           }
         }
       }
@@ -3091,6 +3091,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übertragung läuft"
+          }
+        }
+      }
+    },
+    "Unknown Sensor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannter Sensor"
           }
         }
       }
