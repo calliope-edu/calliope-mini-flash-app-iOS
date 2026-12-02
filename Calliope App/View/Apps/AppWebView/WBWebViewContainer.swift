@@ -21,8 +21,9 @@
 
 import UIKit
 import WebKit
+import os
 
-final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
+final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private final class WBLogger: NSObject, WKScriptMessageHandler {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             switch message.body {
@@ -31,14 +32,14 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
                     let levelString = bodyDict["level"] as? String,
                     let message = bodyDict["message"] as? String
                 else {
-                    NSLog("Badly formed dictionary \(bodyDict.description) passed to the logger")
+                    Logger.editor.error("Badly formed dictionary \(bodyDict.description, privacy: .public) passed to the logger")
                     return
                 }
-                LogNotify.log("Log from WB Webview with level \(levelString): \(message)", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Log from WB Webview with level \(levelString, privacy: .public): \(message, privacy: .public)")
             case let bodyString as String:
-                LogNotify.log("Log from WB Webview: \(bodyString)", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Log from WB Webview: \(bodyString, privacy: .public)")
             default:
-                LogNotify.log("Unexpected message type from console log: \(message.body)", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Unexpected message type from console log: \(String(describing: message.body), privacy: .public)")
             }
         }
     }
@@ -46,6 +47,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
     private let alertPublisher: Alertable
     private let connection: DeviceConnectionService
     private let connectionPanel: ConnectionPanel
+    private let onDownloadFinished: (URL) -> Void
 
     private var webView: WBWebView?
     private let loadingIndicator = UIActivityIndicatorView(style: .large)
@@ -53,16 +55,18 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
     private var pendingURL: URL?
     private var loadedURL: URL?
     private var urlObservation: NSKeyValueObservation?
+    private var downloadedFileURL: URL?
 
     /// Native-proxy bridge, non-nil only for pages that use the Campus API
     /// (currently teachablemachine.calliope.cc). Every other page keeps the
     /// Web Bluetooth shim that `WBWebView` enables on its own.
     private var proxyMessageHandler: CalliopeProxyMessageHandler?
 
-    init(alertPublisher: Alertable, connection: DeviceConnectionService, connectionPanel: ConnectionPanel) {
+    init(alertPublisher: Alertable, connection: DeviceConnectionService, connectionPanel: ConnectionPanel, onDownloadFinished: @escaping (URL) -> Void) {
         self.alertPublisher = alertPublisher
         self.connection = connection
         self.connectionPanel = connectionPanel
+        self.onDownloadFinished = onDownloadFinished
         super.init(frame: .zero)
         backgroundColor = Styles.colorWhite
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
@@ -127,7 +131,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
         #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
-            LogNotify.log("Inspection of the webview is enabled in debug mode", level: LogNotify.LEVEL.DEBUG)
+            Logger.editor.debug("Inspection of the webview is enabled in debug mode")
         }
         #endif
 
@@ -163,7 +167,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
         proxyMessageHandler = handler
         webView.configuration.userContentController.add(
             handler, name: CalliopeProxyMessageHandler.handlerName)
-        LogNotify.log("Native bridge enabled for \(url.host ?? "unknown host")")
+        Logger.editor.info("Native bridge enabled for \(url.host ?? "unknown host", privacy: .public)")
     }
 
     // MARK: - WKNavigationDelegate
@@ -186,10 +190,40 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate {
         maybeShowErrorUI(error)
     }
 
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    // MARK: - WKDownloadDelegate
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent(suggestedFilename)
+        try? FileManager.default.removeItem(at: target)
+        downloadedFileURL = target
+        completionHandler(target)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let url = downloadedFileURL else {
+            return
+        }
+        downloadedFileURL = nil
+        onDownloadFinished(url)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        Logger.editor.error("Download failed: \(error, privacy: .public)")
+        downloadedFileURL = nil
+    }
+
     // MARK: - WKUIDelegate
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         alertPublisher.alert = .ok(title: message, completion: completionHandler)
+    }
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(MediaCapturePolicy.decision(for: origin))
     }
 
     // MARK: - Private Helpers

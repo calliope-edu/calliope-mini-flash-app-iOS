@@ -7,6 +7,7 @@
 
 import UIKit
 import Foundation
+import os
 
 @MainActor
 final class DiagnosticsViewModel: ObservableObject {
@@ -47,7 +48,7 @@ final class DiagnosticsViewModel: ObservableObject {
     func load() async {
         reloadPrograms()
         deviceReport = await diagnostics.collect()
-        LogNotify.log("Diagnostics report created")
+        Logger.app.info("Diagnostics report created")
     }
 
     func reloadPrograms() {
@@ -100,7 +101,7 @@ final class DiagnosticsViewModel: ObservableObject {
 
     private func askWhetherProgramRuns(label: String) {
         let answer = { [weak self] (text: String) in
-            LogNotify.log("USB diagnostics: \(label) - program runs: \(text)")
+            Logger.usb.notice("USB diagnostics: \(label, privacy: .public) - program runs: \(text, privacy: .public)")
             self?.appendToUSBTransferEntry(label, "Program runs: \(text)")
         }
         alert = AppAlert(

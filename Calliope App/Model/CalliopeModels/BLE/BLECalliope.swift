@@ -10,6 +10,7 @@ import CoreBluetooth
 import NordicDFU
 import UIKit
 import WebKit
+import os
 
 class BLECalliope: Calliope {
     //the services required for the usage
@@ -56,15 +57,15 @@ class BLECalliope: Calliope {
         
         self.discoveredOptionalServices = discoveredServices.intersection(optionalServices)
         guard validateServicesAndCharacteristics(discoveredServices, peripheral, discoveredCharacteristicUUIDsForServiceUUID) else {
-            LogNotify.log("failed to find required services or a way to activate them for \(String(describing: self))")
+            Logger.ble.debug("failed to find required services or a way to activate them for \(String(describing: self), privacy: .public)")
             return nil
         }
         
-        LogNotify.log("successfully validated Calliope Type \(String(describing: self))")
+        Logger.ble.info("successfully validated Calliope Type \(String(describing: self), privacy: .public)")
     }
     
     private func validateServicesAndCharacteristics(_ discoveredServices: Set<CalliopeService>, _ peripheral: CBPeripheral, _ discoveredCharacteristicUUIDsForServiceUUID: [CBUUID: Set<CBUUID>]) -> Bool {
-        LogNotify.log("start validating optional and required services")
+        Logger.ble.debug("start validating optional and required services")
         //Validate Services, are required Services discovered
         let requiredServicesUUIDs = Set(
             requiredServices.map {
@@ -76,17 +77,17 @@ class BLECalliope: Calliope {
             return false
         }
         
-        LogNotify.log("Found all \(requiredServicesUUIDs.count) required services: \(requiredServices)")
-        LogNotify.log("Found \(discoveredOptionalServices.count) of \(optionalServices.count) optional Services: \(discoveredOptionalServices)")
+        Logger.ble.debug("Found all \(requiredServicesUUIDs.count, privacy: .public) required services: \(self.requiredServices, privacy: .public)")
+        Logger.ble.debug("Found \(discoveredOptionalServices.count, privacy: .public) of \(self.optionalServices.count, privacy: .public) optional Services: \(discoveredOptionalServices, privacy: .public)")
         
         //Validate Characteristics, are characteristics discovered for all optional and required services
         // Previous logic looked that the characteristics of the required service is found, which was a 1-1 relation. Now, it is 1-n where n has to be at least one of the characteristics
         for service in requiredServices {
             guard let foundCharacteristics = discoveredCharacteristicUUIDsForServiceUUID[service.uuid], !foundCharacteristics.isEmpty, foundCharacteristics.isSubset(of: CalliopeBLEProfile.serviceCharacteristicUUIDMap[service.uuid] ?? []) else {
-                LogNotify.log("Some characteristics not found for service \(service.uuid)")
+                Logger.ble.error("Some characteristics not found for service \(service.uuid, privacy: .public)")
                 return false
             }
-            LogNotify.log("All characteristics \(foundCharacteristics) found for service \(service.uuid)")
+            Logger.ble.debug("All characteristics \(foundCharacteristics, privacy: .public) found for service \(service.uuid, privacy: .public)")
         }
         
         return true
@@ -114,19 +115,19 @@ class BLECalliope: Calliope {
             //set potential error and move on
             bleError = error
             if let error = error {
-                LogNotify.log("received error from writing: \(error)")
+                Logger.ble.error("received error from writing: \(error.localizedDescription, privacy: .public)")
             } else {
-                LogNotify.log("received write success message")
+                Logger.ble.debug("received write success message")
             }
             bleOperationsGroup?.leave()
             return
         } else {
-            LogNotify.log("didWrite called for characteristic \(characteristic) that we did not write to!")
+            Logger.ble.debug("didWrite called for characteristic \(characteristic, privacy: .public) that we did not write to!")
         }
     }
     
     func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
-        LogNotify.log("Calliope \(peripheral.name ?? "[no name]") invalidated services \(invalidatedServices). Re-evaluate mode.")
+        Logger.ble.info("Calliope \(peripheral.name ?? "[no name]", privacy: .public) invalidated services \(invalidatedServices, privacy: .public). Re-evaluate mode.")
         
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             self.servicesChangedCallback()
@@ -140,7 +141,11 @@ class BLECalliope: Calliope {
         }
         
         guard error == nil, let value = characteristic.value else {
-            LogNotify.log(bleError?.localizedDescription ?? "characteristic \(characteristic.uuid) does not have a value")
+            if let bleError {
+                Logger.ble.error("\(bleError.localizedDescription, privacy: .public)")
+            } else {
+                Logger.ble.debug("characteristic \(characteristic.uuid, privacy: .public) does not have a value")
+            }
             return
         }
 
@@ -155,7 +160,7 @@ class BLECalliope: Calliope {
 
         guard let calliopeCharacteristic = CalliopeBLEProfile.uuidCharacteristicMap[characteristic.uuid]
         else {
-            LogNotify.log("received value from unknown characteristic: \(characteristic.uuid)")
+            Logger.ble.debug("received value from unknown characteristic: \(characteristic.uuid, privacy: .public)")
             return
         }
         
@@ -172,7 +177,7 @@ class BLECalliope: Calliope {
             explicitSetNotifyResponse(error)
             return
         } else {
-            LogNotify.log("updated notification state for for characteristic \(characteristic) that we did not subscribe to!")
+            Logger.ble.debug("updated notification state for for characteristic \(characteristic, privacy: .public) that we did not subscribe to!")
         }
     }
     
@@ -185,7 +190,7 @@ class BLECalliope: Calliope {
     }
 
     func handleValueUpdate(_ characteristic: CalliopeCharacteristic, _ value: Data) {
-        LogNotify.log("value for \(characteristic) updated (\(value.hexEncodedString()))")
+        Logger.ble.debug("value for \(String(describing: characteristic), privacy: .public) updated (\(value.hexEncodedString(), privacy: .public))")
     }
     
     private func explicitSetNotifyResponse(_ error: Error?) {
@@ -194,9 +199,9 @@ class BLECalliope: Calliope {
         //set potential error and move on
         bleError = error
         if let error = error {
-            LogNotify.log("received error from writing: \(error)")
+            Logger.ble.error("received error from writing: \(error.localizedDescription, privacy: .public)")
         } else {
-            LogNotify.log("received set notify success message")
+            Logger.ble.debug("received set notify success message")
         }
         bleOperationsGroup?.leave()
     }
@@ -206,12 +211,11 @@ class BLECalliope: Calliope {
         operationType = nil
         //answer to explicit read request
         if let error = error {
-            LogNotify.log("received error from reading \(characteristic): \(error)")
+            Logger.ble.error("received error from reading \(characteristic, privacy: .public): \(error.localizedDescription, privacy: .public)")
             bleError = error
-            LogNotify.log(error.localizedDescription)
         } else {
             bleResultValue =  characteristic.value
-            LogNotify.log("received read response from \(characteristic): \(String(describing: bleResultValue?.hexEncodedString()))")
+            Logger.ble.debug("received read response from \(characteristic, privacy: .public): \(String(describing: self.bleResultValue?.hexEncodedString()), privacy: .public)")
         }
         bleOperationsGroup?.leave()
     }
@@ -345,12 +349,12 @@ class BLECalliope: Calliope {
             guard self.bleError == nil else {
                 let error = self.bleError!
                 self.bleError = nil
-                LogNotify.log("\(type.rawValue) of \(characteristic) failed with error: \(error)", level: LogNotify.LEVEL.ERROR)
+                Logger.ble.error("\(type.rawValue, privacy: .public) of \(characteristic, privacy: .public) failed with error: \(error.localizedDescription, privacy: .public)")
                 completion(.failure(error))
                 return
             }
             
-            LogNotify.log("\(type.rawValue) of \(characteristic) successfull")
+            Logger.ble.debug("\(type.rawValue, privacy: .public) of \(characteristic, privacy: .public) successfull")
             completion(.success(()))
         }
     }
@@ -504,7 +508,7 @@ extension BLECalliope: Jsonifiable {
             return
         }
         
-        LogNotify.log("Starting notifications for characteristic \(characteristicTransaction.characteristicUUID.uuidString) on device \(self.peripheral.name ?? "<no-name>")")
+        Logger.ble.debug("Starting notifications for characteristic \(characteristicTransaction.characteristicUUID.uuidString, privacy: .public) on device \(self.peripheral.name ?? "<no-name>", privacy: .public)")
         
         if let calliopeCharacteristic = CalliopeCharacteristic(rawValue: characteristic.uuid.uuidString) {
             self.setNotify(characteristic: characteristic, true, {
@@ -535,7 +539,7 @@ extension BLECalliope: Jsonifiable {
             return
         }
         
-        LogNotify.log("Stopping notifications for characteristic \(characteristicTransaction.characteristicUUID.uuidString) on device \(self.peripheral.name ?? "<no-name>")")
+        Logger.ble.debug("Stopping notifications for characteristic \(characteristicTransaction.characteristicUUID.uuidString, privacy: .public) on device \(self.peripheral.name ?? "<no-name>", privacy: .public)")
         
         if let calliopeCharacteristic = CalliopeCharacteristic(rawValue: characteristic.uuid.uuidString) {
             self.setNotify(characteristic: characteristic, false, {
@@ -557,7 +561,7 @@ extension BLECalliope: Jsonifiable {
     
     private func getKnownCalliopeServices() -> [CBService]? {
         guard let services = self.peripheral.services else {
-            LogNotify.log("Expected for services to already be discovered. This should not happen.")
+            Logger.ble.error("Expected for services to already be discovered. This should not happen.")
             return nil
         }
         
@@ -586,7 +590,7 @@ extension BLECalliope: Jsonifiable {
         }
         
         guard let characteristics = service.characteristics else {
-            LogNotify.log("Characteristics have not yet been retrieved for service \(service.uuid.uuidString)")
+            Logger.ble.error("Characteristics have not yet been retrieved for service \(service.uuid.uuidString, privacy: .public)")
             return nil
         }
         
@@ -669,7 +673,7 @@ extension BLECalliope {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             if !settled {
                 settled = true
-                LogNotify.log("[BlocksRuntime] STATE read timed out — assuming no blocks-runtime")
+                Logger.ble.info("[BlocksRuntime] STATE read timed out — assuming no blocks-runtime")
                 completion(false)
             }
         }
@@ -681,10 +685,10 @@ extension BLECalliope {
                 switch result {
                 case .success(let data):
                     let isBlocksRuntime = data.contains { $0 != 0 }
-                    LogNotify.log("[BlocksRuntime] STATE read \(data.count) bytes — blocks-runtime: \(isBlocksRuntime)")
+                    Logger.ble.info("[BlocksRuntime] STATE read \(data.count, privacy: .public) bytes — blocks-runtime: \(isBlocksRuntime, privacy: .public)")
                     completion(isBlocksRuntime)
                 case .failure(let error):
-                    LogNotify.log("[BlocksRuntime] STATE read failed (\(error.localizedDescription)) — assuming no blocks-runtime")
+                    Logger.ble.info("[BlocksRuntime] STATE read failed (\(error.localizedDescription, privacy: .public)) — assuming no blocks-runtime")
                     completion(false)
                 }
             }

@@ -8,6 +8,7 @@
 import Combine
 import SwiftUI
 import UIKit
+import os
 
 enum TransferResult {
     case succeeded
@@ -26,7 +27,6 @@ final class UploadViewModel: ObservableObject {
     @Published private(set) var transferResult: TransferResult?
 
     @Published var alert: AppAlert?
-    @Published var isSharingLog = false
     var alertBinding: Binding<AppAlert?> {
         Binding(
             get: { self.alert },
@@ -41,6 +41,8 @@ final class UploadViewModel: ObservableObject {
     private let resultDisplayDuration: TimeInterval
 
     private var cancelAction: (() -> Void)?
+    // Flashes pass none: an interrupted transfer can leave the Calliope without a runnable program.
+    var canCancel: Bool { cancelAction != nil }
     // The flash whose progress is on screen; nil while the panel shows something else or nothing.
     private var progressFlashID: UUID?
     private var connectionLostSubscription: AnyCancellable?
@@ -67,7 +69,7 @@ final class UploadViewModel: ObservableObject {
 
     func upload(_ program: Hex, name: String? = nil, completion: (() -> Void)? = nil) {
         guard connection.currentCalliope != nil || (connection.isUsbMode && usbPolicy.allowsUploadWithoutDevice) else {
-            LogNotify.error("No calliope connected. Canceling upload.")
+            Logger.flash.error("No calliope connected. Canceling upload.")
             alert = .cannotUpload()
             connectionPanel.animateBounce()
             return
@@ -119,14 +121,9 @@ final class UploadViewModel: ObservableObject {
             switch event {
             case .progress(let value):
                 if self.progressFlashID != flashID {
-                    // FlashService already dropped the previous flash; cancelling now would hit this one.
-                    if self.progressFlashID != nil {
-                        self.cancelAction = nil
-                    }
                     self.startProgress(
                         isIndeterminate: value == nil,
-                        statusText: value == nil ? NSLocalizedString("Transferring to Calliope", comment: "") : "",
-                        cancel: { [weak self] in self?.flashService.cancel() }
+                        statusText: value == nil ? NSLocalizedString("Transferring to Calliope", comment: "") : ""
                     )
                     self.progressFlashID = flashID
                 } else if let value {
@@ -151,7 +148,7 @@ final class UploadViewModel: ObservableObject {
 
     func startProgress(isIndeterminate: Bool = false, statusText: String = "", cancel: (() -> Void)? = nil) {
         if isUploading && transferResult == nil {
-            LogNotify.debug("Started upload while another one is running. Canceling the current upload in favor of the new one.")
+            Logger.flash.debug("Started upload while another one is running. Canceling the current upload in favor of the new one.")
             cancelAction?()
         }
         finishProgress()
@@ -227,11 +224,11 @@ final class UploadViewModel: ObservableObject {
 
     private func handleDownload(of program: DownloadableHexFile, error: Error?) {
         guard error == nil, program.calliopeV1andV2Bin.count != 0 else {
-            LogNotify.error("Encountered error during program download: " + (error?.localizedDescription ?? ""))
+            Logger.flash.error("Encountered error during program download: \(error?.localizedDescription ?? "", privacy: .public)")
             alert = .programDownloadFailed(error: error?.localizedDescription, completion: {})
             return
         }
-        LogNotify.debug("Successfully finished downloading program")
+        Logger.flash.debug("Successfully finished downloading program")
         alert = .programDownloadSuccess(upload: { [weak self] in
             self?.uploadWithoutConfirmation(program)
         })
@@ -251,6 +248,8 @@ final class UploadViewModel: ObservableObject {
         case .notConnected:
             alert = .cannotUpload()
             connectionPanel.animateBounce()
+        case .alreadyFlashing:
+            alert = .transferInProgress()
         case .connectionLost:
             break
         case .incompatibleHex:
@@ -258,8 +257,7 @@ final class UploadViewModel: ObservableObject {
         case .dfu:
             if usesExportPicker {
                 alert = .usbTransferFailed(
-                    message: NSLocalizedString("The file could not be transferred. Unplug the Calliope mini and plug it in again before you transfer the next program.", comment: ""),
-                    shareLog: { [weak self] in self?.isSharingLog = true }
+                    message: NSLocalizedString("The file could not be transferred. Unplug the Calliope mini and plug it in again before you transfer the next program.", comment: "")
                 )
             } else if isUSB {
                 alert = .usbUploadFailed()
@@ -268,8 +266,7 @@ final class UploadViewModel: ObservableObject {
             }
         case .transferRejected:
             alert = .usbTransferFailed(
-                message: NSLocalizedString("There was an error transferring the file. Please try again. If the error persists, unplug the data cable and plug it back in.", comment: ""),
-                shareLog: { [weak self] in self?.isSharingLog = true }
+                message: NSLocalizedString("There was an error transferring the file. Please try again. If the error persists, unplug the data cable and plug it back in.", comment: "")
             )
         }
     }

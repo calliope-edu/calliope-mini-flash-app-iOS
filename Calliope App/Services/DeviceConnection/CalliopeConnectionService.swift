@@ -8,6 +8,7 @@
 import Combine
 import CoreBluetooth
 import UIKit
+import os
 
 final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryContext {
 
@@ -25,6 +26,7 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
     private let restoreLastMatrixEnabled: Bool
     private var isStarted = false
     private var isInDfuMode = false
+    private(set) var isFlashing = false
     private var hasEverConnected = false
 
     private var connector: DeviceDiscovery {
@@ -187,15 +189,15 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
             } else if calliope.state == .discovered {
                 calliope.updateBlock = updateDiscoveryState
                 calliope.errorBlock = error
-                LogNotify.log("Connecting to \(calliope)")
+                Logger.ble.info("Connecting to \(calliope, privacy: .public)")
                 connector.connectToCalliope(calliope)
             } else if calliope.state == .connected {
                 calliope.evaluateMode()
             } else {
-                LogNotify.log("Connect should not be possible in this state (\(connector.state), \(String(describing: selectedDevice?.state)))")
+                Logger.ble.debug("Connect should not be possible in this state (\(String(describing: self.connector.state), privacy: .public), \(String(describing: self.selectedDevice?.state), privacy: .public))")
             }
         } else {
-            LogNotify.log("Connect should not be possible in this state (\(connector.state), \(String(describing: selectedDevice?.state)))")
+            Logger.ble.debug("Connect should not be possible in this state (\(String(describing: self.connector.state), privacy: .public), \(String(describing: self.selectedDevice?.state), privacy: .public))")
         }
     }
 
@@ -220,7 +222,7 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
     }
 
     func useUsbFolder(_ url: URL) {
-        LogNotify.log("Start connection to USB Device")
+        Logger.usb.info("Start connection to USB Device")
         connector.connectUsbCalliope(to: .folder(url))
     }
 
@@ -236,6 +238,14 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
 
     func disconnectForReboot() {
         connector.disconnectForReboot()
+    }
+
+    func beginFlash() {
+        isFlashing = true
+    }
+
+    func endFlash() {
+        isFlashing = false
     }
 
     // MARK: - Private Helpers
@@ -340,7 +350,7 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
         case .connected, .evaluateMode:
             stateSubject.send(.preparing)
         case .usageReady:
-            LogNotify.log("last pattern:\r\(matrixString)")
+            Logger.ble.debug("last pattern:\r\(self.matrixString, privacy: .public)")
             settings.lastMatrix = matrixString
             hasEverConnected = true
             stateSubject.send(.ready)
@@ -358,11 +368,11 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
                 self.connectionLostSubject.send()
             }
         } else if error.localizedDescription == NSLocalizedString("Connection to calliope timed out!", comment: "") {
-            LogNotify.log(hasEverConnected ? "Ignoring connection timeout" : "Ignoring connection timeout - never connected before")
+            Logger.ble.debug("Ignoring connection timeout\(self.hasEverConnected ? "" : " - never connected before", privacy: .public)")
         } else if error.localizedDescription.contains("Calliope mini") && !hasEverConnected {
-            LogNotify.log("Ignoring error - never connected before: \(error.localizedDescription)")
+            Logger.ble.debug("Ignoring error - never connected before: \(error.localizedDescription, privacy: .public)")
         } else {
-            LogNotify.log("Error suppressed: \(error.localizedDescription)")
+            Logger.ble.debug("Error suppressed: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

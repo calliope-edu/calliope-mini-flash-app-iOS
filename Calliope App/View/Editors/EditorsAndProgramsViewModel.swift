@@ -7,7 +7,9 @@
 //
 
 import Foundation
+import Combine
 import SwiftUI
+import os
 
 struct EditorTileConfig {
     let name: String
@@ -36,14 +38,7 @@ protocol EditorsAndProgramsViewModelProtocol {
 
 class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, ObservableObject, @preconcurrency Alertable {
 
-    @Published var editors: [EditorTileConfig] = [
-        EditorTileConfig(name: "Calliope mini Blocks", iconName: "editors_blocks_transparent", backgroundColor: Color.white, imageSize: 0.9),
-        EditorTileConfig(name: "MakeCode", iconName: "editors_makecode"),
-        EditorTileConfig(name: "Scan", iconName: "qr_code_scan_button", backgroundColor: Color.white, imageSize: 0.65),
-        EditorTileConfig(name: "Micropython", iconName: "editors_python"),
-        EditorTileConfig(name: "Arcade", iconName: "editors_swift"),
-        EditorTileConfig(name: "Open Roberta Lab", iconName: "editors_nepo")
-    ]
+    @Published var editors: [EditorTileConfig] = []
 
     @Published var alert: AppAlert? = nil
     var alertBinding: Binding<AppAlert?> {
@@ -55,10 +50,43 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
 
     private let uploadViewModel: UploadViewModel
     private let settings: SettingsStore
+    private var settingsObserver: AnyCancellable?
 
-    init(uploadViewModel: UploadViewModel, settings: SettingsStore) {
+    init(uploadViewModel: UploadViewModel, settings: SettingsStore, notificationCenter: NotificationCenter = .default) {
         self.uploadViewModel = uploadViewModel
         self.settings = settings
+        editors = enabledEditors()
+        // didChangeNotification is not reliably posted for changes made in the Settings app, so also reload on returning to the app
+        settingsObserver = notificationCenter.publisher(for: UserDefaults.didChangeNotification)
+            .merge(with: notificationCenter.publisher(for: UIApplication.willEnterForegroundNotification))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reloadEditors() }
+    }
+
+    private func reloadEditors() {
+        let enabled = enabledEditors()
+        if enabled.map(\.name) != editors.map(\.name) {
+            editors = enabled
+        }
+    }
+
+    private func enabledEditors() -> [EditorTileConfig] {
+        var editors = [EditorTileConfig(name: "Calliope mini Blocks", iconName: "editors_blocks_transparent", backgroundColor: Color.white, imageSize: 0.9)]
+        if settings.isMakeCodeEnabled {
+            // Scanned codes always open in MakeCode
+            editors.append(EditorTileConfig(name: "MakeCode", iconName: "editors_makecode"))
+            editors.append(EditorTileConfig(name: "Scan", iconName: "qr_code_scan_button", backgroundColor: Color.white, imageSize: 0.65))
+        }
+        if settings.isMicroPythonEnabled {
+            editors.append(EditorTileConfig(name: "Micropython", iconName: "editors_python"))
+        }
+        if settings.isArcadeEnabled {
+            editors.append(EditorTileConfig(name: "Arcade", iconName: "editors_swift"))
+        }
+        if settings.isRobertaEnabled {
+            editors.append(EditorTileConfig(name: "Open Roberta Lab", iconName: "editors_nepo"))
+        }
+        return editors
     }
 
     func uploadDefaultV3Program() {
@@ -84,7 +112,7 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
                 HexFileStoreDialog.showStoreHexUI(alertPublisher: self, uploadViewModel: uploadViewModel, hexFile: url, notSaved: { _ in})
             }
         case .failure(let error):
-            LogNotify.error("Program import failed: \(error)")
+            Logger.editor.error("Program import failed: \(error, privacy: .public)")
         }
     }
 }
@@ -108,14 +136,14 @@ class PreviewEditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, O
     }
 
     func uploadDefaultV3Program() {
-        print("Trying to upload default v3 program")
+        Logger.editor.debug("Trying to upload default v3 program")
     }
 
     func uploadDefaultV1And2Program() {
-        print("Trying to upload default v1 and v2 program")
+        Logger.editor.debug("Trying to upload default v1 and v2 program")
     }
 
     func openFile(result: Result<URL, Error>) {
-        print("Trying to open file")
+        Logger.editor.debug("Trying to open file")
     }
 }

@@ -9,6 +9,7 @@
 import Foundation
 import UIKit
 import SwiftUI
+import os
 
 @MainActor
 protocol CalliopeMiniBlocksViewModelProtocol {
@@ -67,7 +68,7 @@ class CalliopeMiniBlocksViewModel: CalliopeMiniBlocksViewModelProtocol, Observab
 
     func uploadBlocksV2Program() {
         let program = DefaultProgram(
-            programName: NSLocalizedString("Mini_Blocks_Program", comment: ""),
+            programName: NSLocalizedString("Mini_Blocks_Program_V2", comment: ""),
             url: "https://go.calliope.cc/downloads/BlocksV2.hex"
         )
         uploadViewModel.upload(downloadable: program)
@@ -75,7 +76,7 @@ class CalliopeMiniBlocksViewModel: CalliopeMiniBlocksViewModelProtocol, Observab
 
     func uploadBlocksV3Program() {
         let program = DefaultProgram(
-            programName: NSLocalizedString("Mini_Blocks_Program", comment: ""),
+            programName: NSLocalizedString("Mini_Blocks_Program_V3", comment: ""),
             url: "https://go.calliope.cc/downloads/BlocksV3.hex"
         )
         uploadViewModel.upload(downloadable: program)
@@ -93,18 +94,18 @@ class PreviewCalliopeMiniBlocksViewModel: CalliopeMiniBlocksViewModelProtocol, O
     }
     
     func openLinkToAppStorePage() {
-        LogNotify.debug("Trying to open link to app store page")
+        Logger.editor.debug("Trying to open link to app store page")
     }
 
     func openLinkToCalliopeBlocksGetStatedPage() {
-        LogNotify.debug("Trying to open link to calliope blocks get started page")
+        Logger.editor.debug("Trying to open link to calliope blocks get started page")
     }
 
     func uploadBlocksV2Program() {
-        LogNotify.debug("Trying to upload blocks v2 program")
+        Logger.editor.debug("Trying to upload blocks v2 program")
     }
 
     func uploadBlocksV3Program() {
-        LogNotify.debug("Trying to upload blocks v3 program")
+        Logger.editor.debug("Trying to upload blocks v3 program")
     }
 }

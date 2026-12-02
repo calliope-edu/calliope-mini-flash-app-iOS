@@ -10,6 +10,7 @@ import Combine
 import CoreBluetooth
 import Foundation
 import SwiftUI
+import os
 
 enum ConnectionMenuButtonState {
     case disabled
@@ -103,7 +104,7 @@ class MatrixConnectionViewModel: MatrixConnectionViewModelProtocol, Alertable, C
             if isInUsbMode, usbPolicy.picksDestinationPerFlash {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.isInUsbMode else { return }
-                    LogNotify.log("USB switch turned on - connecting straight away (export-picker device)")
+                    Logger.usb.info("USB switch turned on - connecting straight away (export-picker device)")
                     self.startUsbConnect()
                 }
             }
@@ -282,7 +283,7 @@ class PreviewMatrixConnectionViewModel: MatrixConnectionViewModelProtocol {
     }
 
     func connect() {
-        LogNotify.log("Pressed connect")
+        Logger.ble.debug("Pressed connect")
         connectionMenuButtonBounceTrigger += 1
         connectButtonBounceTrigger += 1
     }
@@ -292,7 +293,7 @@ class PreviewMatrixConnectionViewModel: MatrixConnectionViewModelProtocol {
     }
 
     func handleUSBFolderPicked(_ url: URL) {
-        LogNotify.log("Pressed startUsbConnect")
+        Logger.usb.debug("Pressed startUsbConnect")
     }
 
     public func animateBounce() {

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 class CalliopeAPI: BLECalliope {
 
@@ -339,7 +340,7 @@ class CalliopeAPI: BLECalliope {
 	func startUtilityJob(for format: BLEDataTypes.UtilityRequest.Format, onProgress uiViewControllerProgressCallback: @escaping (Int) -> () = { _ in
 	}, onCompletion uiViewControllerCompletionCallback: @escaping () -> (), onFailure uiViewControllerFailureCallback: @escaping () -> ()) {
 		guard currentJob?.jobState != .Running else {
-			LogNotify.log("There is already a job running")
+			Logger.data.notice("There is already a job running")
 			return
 		}
 
@@ -347,7 +348,7 @@ class CalliopeAPI: BLECalliope {
 		do {
 			try setNotify(characteristic: .microbitUtilityCharacterisitc, true)
 		} catch {
-			LogNotify.log("Unable to setup communication to Utility Service. Aborting.")
+			Logger.data.error("Unable to setup communication to Utility Service. Aborting.")
 			uiViewControllerFailureCallback()
 			return
 		}
@@ -355,7 +356,7 @@ class CalliopeAPI: BLECalliope {
 		// initialize
 		try? job.start()
 		if job.jobState != .Running {
-			LogNotify.log("Unable to start job. State \(job.jobState). Aborting")
+			Logger.data.error("Unable to start job. State \(String(describing: job.jobState), privacy: .public). Aborting")
 			try? setNotify(characteristic: .microbitUtilityCharacterisitc, false)
 			uiViewControllerFailureCallback()
 			return
@@ -366,12 +367,12 @@ class CalliopeAPI: BLECalliope {
 		self.uiViewControllerCompletionCallback = uiViewControllerCompletionCallback
 		self.uiViewControllerFailureCallback = uiViewControllerFailureCallback
 
-		LogNotify.log("Started new Utility Job.")
+		Logger.data.info("Started new Utility Job.")
 	}
 
 	func cancelUtilityJob() {
 		guard let currentJob = currentJob else {
-			LogNotify.log("No job running")
+			Logger.data.debug("No job running")
 			return
 		}
 		currentJob.abort(due: .Canceled)
@@ -400,13 +401,13 @@ class CalliopeAPI: BLECalliope {
 		}
 
 		try? currentJob.handle(response: data)
-		LogNotify.log("Progress \(currentJob.progress)")
+		Logger.data.debug("Progress \(currentJob.progress, privacy: .public)")
 		uiViewControllerProgressCallback(currentJob.progress)
 
-		LogNotify.log("Current job with request id \(currentJob.id) in state \(currentJob.jobState) after handling data")
+		Logger.data.debug("Current job with request id \(currentJob.id, privacy: .public) in state \(String(describing: currentJob.jobState), privacy: .public) after handling data")
 
 		if currentJob.jobState != .Running {
-			LogNotify.log("Current Job not running. State \(currentJob.jobState). Disabeling Notification Listener")
+			Logger.data.info("Current Job not running. State \(String(describing: currentJob.jobState), privacy: .public). Disabeling Notification Listener")
 			try? setNotify(characteristic: .microbitUtilityCharacterisitc, false)
 		}
 	}
@@ -420,16 +421,16 @@ class CalliopeAPI: BLECalliope {
 ///   - value: some value to be written
 ///   - characteristic: some characteristic to write to. Type of value needs to match type taken by characteristic
 	private func write<T>(_ value: T, _ characteristic: CalliopeCharacteristic) {
-		LogNotify.log("attempt to write \(value) to \(characteristic)")
+		Logger.data.debug("attempt to write \(String(describing: value), privacy: .public) to \(String(describing: characteristic), privacy: .public)")
 		do {
 			guard let data = characteristic.encode(object: value) else {
-				LogNotify.log("could not convert \(value) to data")
+				Logger.data.error("could not convert \(String(describing: value), privacy: .public) to data")
 				throw "could not convert \(value) to data for \(characteristic)"
 			}
-			LogNotify.log("encoded \(value) to \(data.hexEncodedString())")
+			Logger.data.debug("encoded \(String(describing: value), privacy: .public) to \(data.hexEncodedString(), privacy: .public)")
             try write(data, for: characteristic, {result in }) // Result gets automatically logged. Is there anything else here to do on completion?
 		} catch {
-			LogNotify.log("failed writing to \(characteristic) with error \(error)")
+			Logger.data.error("failed writing to \(String(describing: characteristic), privacy: .public) with error \(error, privacy: .public)")
 		}
 	}
 
@@ -451,14 +452,14 @@ class CalliopeAPI: BLECalliope {
                 value = characteristic.interpret(dataBytes: data)
                 readGroup.leave()
             case .failure(_):
-                LogNotify.log("read nothing from \(characteristic)")
+                Logger.data.debug("read nothing from \(String(describing: characteristic), privacy: .public)")
                 NotificationCenter.default.post(name: DiscoveredBLEDevice.disconnectedNotificationName, object: self)
                 readGroup.leave()
             }
         })   
         }
         catch(let error) {
-            LogNotify.log("Encountered error when reading characteristic \(characteristic): \(error)")
+            Logger.data.error("Encountered error when reading characteristic \(String(describing: characteristic), privacy: .public): \(error, privacy: .public)")
         }
         
         readGroup.wait()

@@ -10,6 +10,7 @@ import Foundation
 import ScratchLinkKit
 import SwiftUI
 import WebKit
+import os
 
 struct PopupEditorWebView: View {
     let editor: Editor
@@ -27,6 +28,7 @@ struct PopupEditorWebView: View {
             uploadFirmware: uploadViewModel.uploadWithoutConfirmation
         )
             .ignoresSafeArea(.keyboard)
+            .ignoresSafeArea(.container, edges: .bottom)
             .background(DisableSwipeBackGestureView())
     }
 }
@@ -479,7 +481,7 @@ final class EditorWebView: UIView {
         // performed inside the user script itself so we always have a log
         // trail, even on iOS versions outside the affected range.
         let osv = ProcessInfo.processInfo.operatingSystemVersion
-        LogNotify.log("⚙️ [Calliope iOS] EditorViewController.viewDidLoad — OS \(osv.majorVersion).\(osv.minorVersion).\(osv.patchVersion) — injecting toolbox script")
+        Logger.editor.debug("⚙️ [Calliope iOS] EditorViewController.viewDidLoad — OS \(osv.majorVersion, privacy: .public).\(osv.minorVersion, privacy: .public).\(osv.patchVersion, privacy: .public) — injecting toolbox script")
         controller.addUserScript(EditorWebView.blocklyToolboxFixUserScript)
 
         let configuration = WKWebViewConfiguration()
@@ -537,7 +539,7 @@ final class EditorWebView: UIView {
         #if DEBUG
             if #available(iOS 16.4, *) {
                 webView.isInspectable = true
-                LogNotify.log("Inspection of the webView is enabled in debug mode", level: LogNotify.LEVEL.DEBUG)
+                Logger.editor.debug("Inspection of the webView is enabled in debug mode")
             }
         #endif
 
@@ -562,7 +564,7 @@ final class EditorWebView: UIView {
 
     func load(editor: Editor) {
         guard editor.url != nil else {
-            LogNotify.error("Url of editor is nil. This should not happen.")
+            Logger.editor.error("Url of editor is nil. This should not happen.")
             return
         }
         self.editor = editor
@@ -572,10 +574,7 @@ final class EditorWebView: UIView {
 
         updateScrollEnabled()
         webView!.configuration.applicationNameForUserAgent = editor is BlocksMiniEditor ? "Scrub" : nil
-        webView!.customUserAgent =
-            traitCollection.userInterfaceIdiom == .pad && !(editor is BlocksMiniEditor)
-            ? "Mozilla/5.0 (iPad; CPU OS 12_3_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.1 Mobile/15E148 Safari/604.1"
-            : nil
+        webView!.customUserAgent = iPadEditorUserAgent
 
         var request = URLRequest(url: editor.url!)
         request.cachePolicy = .useProtocolCachePolicy
@@ -617,7 +616,7 @@ extension EditorWebView: WKNavigationDelegate {
             return
         }
 
-        LogNotify.log("policy for action \(navigationAction.request.url?.absoluteString.truncate(length: 100) ?? "")")
+        Logger.editor.debug("policy for action \(navigationAction.request.url?.absoluteString.truncate(length: 100) ?? "", privacy: .public)")
 
         let request = navigationAction.request
 
@@ -675,12 +674,12 @@ extension EditorWebView: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         loadingIndicator.stopAnimating()
-        LogNotify.log("\(error)")
+        Logger.editor.error("Navigation failed: \(error.localizedDescription, privacy: .public)")
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         hideLoading()
-        LogNotify.log("\(error)")
+        Logger.editor.error("Provisional navigation failed: \(error.localizedDescription, privacy: .public)")
     }
 
     // helper
@@ -703,6 +702,16 @@ extension EditorWebView: WKNavigationDelegate {
 }
 
 extension EditorWebView: WKUIDelegate {
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        decisionHandler(MediaCapturePolicy.decision(for: origin))
+    }
+
     func webView(
         _ webView: WKWebView,
         runJavaScriptAlertPanelWithMessage message: String,
@@ -790,7 +799,7 @@ extension EditorWebView: WKDownloadDelegate {
         guard let fileextension = FileExtension(rawValue: url.pathExtension.lowercased()) else {
             // Unknown or missing extension (blob downloads sometimes arrive
             // without one). Don't drop the file — let the user save it.
-            LogNotify.log("Downloaded file \(url.lastPathComponent) has no known extension - offering to save it")
+            Logger.editor.info("Downloaded file \(url.lastPathComponent, privacy: .public) has no known extension - offering to save it")
             presentSaveDialog(for: url)
             return
         }
@@ -821,18 +830,18 @@ extension EditorWebView: WKDownloadDelegate {
         do {
             let data = try Data(contentsOf: location)
             _ = try HexFileManager.store(name: name, data: data, fileExtension: fileExtension)
-            LogNotify.log("Stored downloaded \(fileExtension.rawValue) file as program \(name)")
+            Logger.editor.info("Stored downloaded \(fileExtension.rawValue, privacy: .public) file as program \(name, privacy: .public)")
         } catch {
-            LogNotify.log("Could not store downloaded \(fileExtension.rawValue) file: \(error.localizedDescription)")
+            Logger.editor.error("Could not store downloaded \(fileExtension.rawValue, privacy: .public) file: \(error.localizedDescription, privacy: .public)")
         }
     }
 
     /// Hands a downloaded file to the system save dialog so the user chooses the
     /// destination. The temporary copy is removed once the dialog is done.
     private func presentSaveDialog(for location: URL) {
-        LogNotify.log("Offering \(location.lastPathComponent) for saving")
+        Logger.editor.info("Offering \(location.lastPathComponent, privacy: .public) for saving")
         guard let presenter = self.window?.rootViewController?.topMostPresented() else {
-            LogNotify.log("Save dialog: no presenting view controller available")
+            Logger.editor.error("Save dialog: no presenting view controller available")
             return
         }
         let picker = UIDocumentPickerViewController(forExporting: [location], asCopy: true)
@@ -843,7 +852,7 @@ extension EditorWebView: WKDownloadDelegate {
     }
 
     public func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        LogNotify.log("Download failed: \(error)")
+        Logger.editor.error("Download failed: \(error, privacy: .public)")
         self.clearTemporaryStorage()
     }
 
@@ -863,9 +872,9 @@ extension EditorWebView: WKDownloadDelegate {
     }
 
     private func uploadHex(from location: URL) {
-        LogNotify.log("Treating downloaded file as a Hex-File for the mini: \(location.absoluteString)")
+        Logger.editor.info("Treating downloaded file as a Hex-File for the mini: \(location.absoluteString, privacy: .public)")
         guard location.isFileURL, FileExtension(rawValue: location.pathExtension.lowercased()) == .hex else {
-            LogNotify.log("Location of hex file was not provided or target at locationis not a hex file.")
+            Logger.editor.error("Location of hex file was not provided or target at locationis not a hex file.")
             return
         }
 
@@ -876,10 +885,10 @@ extension EditorWebView: WKDownloadDelegate {
     }
 
     private func storeSessionData(for location: URL) {
-        LogNotify.log("Treating downloaded file as session relevant data: \(location.absoluteString)")
+        Logger.editor.info("Treating downloaded file as session relevant data: \(location.absoluteString, privacy: .public)")
         guard location.isFileURL, [FileExtension.html, FileExtension.json].contains(FileExtension(rawValue: location.pathExtension.lowercased()))
         else {
-            LogNotify.log("Location of session data file was not provided, or is neither in json or html format")
+            Logger.editor.error("Location of session data file was not provided, or is neither in json or html format")
             return
         }
 
@@ -918,7 +927,7 @@ extension EditorWebView: UIDocumentPickerDelegate {
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard controller === savePickerInstance else { return }
-        LogNotify.log("Saved editor file to \(urls.first?.path ?? "<unknown>")")
+        Logger.editor.info("Saved editor file to \(urls.first?.path ?? "<unknown>", privacy: .public)")
         savePickerInstance = nil
         // Do NOT delete the staged file here. `asCopy: true` hands the copy to the
         // file provider, which may still be reading the source when this callback
@@ -930,7 +939,7 @@ extension EditorWebView: UIDocumentPickerDelegate {
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         guard controller === savePickerInstance else { return }
-        LogNotify.log("Saving editor file cancelled")
+        Logger.editor.info("Saving editor file cancelled")
         savePickerInstance = nil
         clearTemporaryStorage()
     }
@@ -939,16 +948,16 @@ extension EditorWebView: UIDocumentPickerDelegate {
 extension EditorWebView: ScratchLinkDelegate {
 
     func canStartSession(type: ScratchLinkKit.SessionType) -> Bool {
-        LogNotify.log("Call to 'canStartSession'")
+        Logger.editor.debug("Call to 'canStartSession'")
         return true
     }
 
     func didStartSession(type: ScratchLinkKit.SessionType) {
-        LogNotify.log("Call to 'didStartSession'")
+        Logger.editor.debug("Call to 'didStartSession'")
     }
 
     func didFailStartingSession(type: ScratchLinkKit.SessionType, error: ScratchLinkKit.SessionError) {
-        LogNotify.log("Call to 'didFailStartingSession'")
+        Logger.editor.debug("Call to 'didFailStartingSession'")
     }
 
 }
@@ -980,7 +989,7 @@ extension EditorWebView {
 
     private func determineIfScratchBasedEditor(completion: @escaping (Bool) -> Void) {
         guard webView != nil else {
-            LogNotify.error("WebView is nil. This should not happen.")
+            Logger.editor.error("WebView is nil. This should not happen.")
             return
         }
         let condition = "document.getElementById('scratch-link-extension-script') != null"
@@ -993,24 +1002,31 @@ extension EditorWebView {
 
     private func switchEditorImperatives(_ isScratchEditor: Bool) {
         guard webView != nil else {
-            LogNotify.error("WebView is nil. This should not happen.")
+            Logger.editor.error("WebView is nil. This should not happen.")
             return
         }
         if isScratchEditor {
-            LogNotify.log("Switching editor imperatives to handle scratch based editor")
+            Logger.editor.debug("Switching editor imperatives to handle scratch based editor")
             connection.suspendBluetooth()
             self.webView!.customUserAgent = nil
             self.webView!.configuration.applicationNameForUserAgent = "Scrub"
             return
         }
 
-        LogNotify.log("Switching editor imperatives to handle non-scratch based editor")
+        Logger.editor.debug("Switching editor imperatives to handle non-scratch based editor")
         self.webView!.configuration.applicationNameForUserAgent = nil
-        self.webView!.customUserAgent =
-            traitCollection.userInterfaceIdiom == .pad
-            ? "Mozilla/5.0 (iPad; CPU OS 12_3_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.1 Mobile/15E148 Safari/604.1"
-            : nil
+        self.webView!.customUserAgent = iPadEditorUserAgent
         connection.resumeBluetooth()
+    }
+
+    // iPadOS 13+ reports itself as a desktop Mac, so the editors would show their desktop UI; Campus handles the real iPad user agent.
+    private var iPadEditorUserAgent: String? {
+        guard traitCollection.userInterfaceIdiom == .pad,
+              !(editor is BlocksMiniEditor),
+              !(editor is CampusBridgedEditor) else {
+            return nil
+        }
+        return "Mozilla/5.0 (iPad; CPU OS 12_3_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.1 Mobile/15E148 Safari/604.1"
     }
 }
 
@@ -1039,10 +1055,10 @@ extension EditorWebView {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: url)
-            LogNotify.log("Editor download: transferring from local copy (\(data.count) bytes)")
+            Logger.editor.debug("Editor download: transferring from local copy (\(data.count, privacy: .public) bytes)")
             return HexFile(url: url, name: name, date: Date())
         } catch {
-            LogNotify.log("Editor download: could not write local copy (\(error.localizedDescription)) - using the stored program instead")
+            Logger.editor.notice("Editor download: could not write local copy (\(error.localizedDescription, privacy: .public)) - using the stored program instead")
             try? FileManager.default.removeItem(at: directory)
             return nil
         }
@@ -1067,7 +1083,7 @@ extension EditorWebView {
 
     private func upload(result download: EditorDownload) {
         guard webView != nil else {
-            LogNotify.error("WebView is nil. This should not happen.")
+            Logger.editor.error("WebView is nil. This should not happen.")
             return
         }
         self.webView!.evaluateJavaScript(filenameQuery) { (result, error) in
@@ -1098,7 +1114,7 @@ extension EditorWebView {
 
                 self.uploadFirmware(flashSource, nil)
             } catch {
-                LogNotify.log(error.localizedDescription)
+                Logger.editor.error("\(error.localizedDescription, privacy: .public)")
             }
         }
     }
@@ -1114,7 +1130,7 @@ extension EditorWebView {
             latestDownloadedTargetFile = staged
             presentSaveDialog(for: staged)
         } catch {
-            LogNotify.log("Could not stage \(fileExtension.rawValue) file for saving: \(error.localizedDescription)")
+            Logger.editor.error("Could not stage \(fileExtension.rawValue, privacy: .public) file for saving: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -1134,7 +1150,7 @@ extension EditorWebView {
             }
             try data.write(to: pathToUse.appendingPathComponent(filename))
         } catch {
-            LogNotify.log("saveFile error: \(error.localizedDescription)")
+            Logger.editor.error("saveFile error: \(error.localizedDescription, privacy: .public)")
             return (false, error)
         }
 
@@ -1156,7 +1172,7 @@ extension EditorWebView {
                 throw error!
             }
         } catch {
-            LogNotify.log(error.localizedDescription)
+            Logger.editor.error("\(error.localizedDescription, privacy: .public)")
         }
     }
 

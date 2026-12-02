@@ -14,10 +14,12 @@
 //  pair byte-for-byte — same op names, same event kinds, same envelope.
 //
 
+import Combine
 import Foundation
 import WebKit
 import CoreBluetooth
 import NordicDFU
+import os
 
 /// Single-channel handler registered as `"calliope"` on a WKWebView's
 /// userContentController. Owns no BLE state of its own — it routes ops
@@ -138,6 +140,10 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
     /// are weak; without this, ARC would tear us down mid-flash.
     private static var inFlightFlasher: CalliopeProxyMessageHandler?
 
+    // Whether this handler holds the connection's flash lock, from accepting a flash until it ends.
+    private var ownsFlash = false
+    private var connectionLostSubscription: AnyCancellable?
+
     // MARK: Host connection mirroring state
 
     /// NotificationCenter observer tokens for the host app's BLE connection
@@ -198,9 +204,15 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         self.connectionPanel = connectionPanel
         super.init()
         installConnectionObservers()
+        // A gone peripheral never reaches the DFU library's finished/failed callback.
+        connectionLostSubscription = connection.connectionLost.sink { [weak self] in
+            guard let self, self.pendingFlashReplyId != nil else { return }
+            self.finishFlash(success: false, error: "connection lost")
+        }
     }
 
     deinit {
+        releaseFlash()
         // Stop mirroring the host connection once the editor closes.
         for token in connectionObservers {
             NotificationCenter.default.removeObserver(token)
@@ -235,7 +247,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         guard let env = envelope,
               let id = env["id"] as? String,
               let op = env["op"] as? String else {
-            LogNotify.log("[ProxyBridge] malformed envelope")
+            Logger.editor.error("[ProxyBridge] malformed envelope")
             return
         }
 
@@ -250,7 +262,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         let origin = message.frameInfo.securityOrigin
         let scheme = origin.`protocol`
         guard CampusUrls.isAllowed(scheme: scheme, host: origin.host) else {
-            LogNotify.log("[ProxyBridge] dispatch refused — origin not in campus allowlist: \(scheme)://\(origin.host)")
+            Logger.editor.notice("[ProxyBridge] dispatch refused — origin not in campus allowlist: \(scheme, privacy: .public)://\(origin.host, privacy: .public)")
             replyError(id: id, message: "bridge unavailable for this origin")
             return
         }
@@ -375,6 +387,9 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         cancelConnectPoll()
         cancelDisconnectDebounce()
         cancelFlashReconnect()
+        if pendingFlashReplyId == nil {
+            releaseFlash()
+        }
         bridgeConnected = false
         // The native proxy doesn't own the BLE connection — the host app
         // does. Forwarding a disconnect into the host would also kill any
@@ -647,7 +662,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         // off→on transition instead — the flash path gets this for free from
         // `disarmSubscriptions(forget: false)`, the reset path does not.
         if forceRetoggle && ch.isNotifying {
-            LogNotify.log("[ProxyBridge] \(ch.uuid) still marked notifying - forcing off before on")
+            Logger.editor.debug("[ProxyBridge] \(ch.uuid, privacy: .public) still marked notifying - forcing off before on")
             cal.setNotify(characteristic: ch, false, nil)
         }
         cal.rawNotificationHandlers[ch.uuid] = { [weak self] data in
@@ -704,9 +719,9 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
                 switch result {
                 case .success:
                     self.armedCharacteristics.insert(sub.characteristicUuid)
-                    LogNotify.log("[ProxyBridge] re-armed \(sub.characteristicUuid)")
+                    Logger.editor.debug("[ProxyBridge] re-armed \(sub.characteristicUuid, privacy: .public)")
                 case .failure(let err):
-                    LogNotify.log("[ProxyBridge] re-arm of \(sub.characteristicUuid) not possible yet: \(err.localizedDescription)")
+                    Logger.editor.debug("[ProxyBridge] re-arm of \(sub.characteristicUuid, privacy: .public) not possible yet: \(err.localizedDescription, privacy: .public)")
                 }
             }
         }
@@ -720,7 +735,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         let outstanding = desiredSubscriptions.keys.filter { !armedCharacteristics.contains($0) }
         guard !outstanding.isEmpty else { return }
         guard attemptsLeft > 0 else {
-            LogNotify.log("[ProxyBridge] gave up re-arming \(outstanding.count) subscription(s) after \(Self.rearmRetryAttempts) attempts")
+            Logger.editor.notice("[ProxyBridge] gave up re-arming \(outstanding.count, privacy: .public) subscription(s) after \(Self.rearmRetryAttempts, privacy: .public) attempts")
             return
         }
         let timer = DispatchSource.makeTimerSource(queue: .main)
@@ -731,7 +746,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
             self.rearmRetryTimer = nil
             // A flash owns the radio and re-arms itself on completion.
             guard self.pendingFlashReplyId == nil else {
-                LogNotify.log("[ProxyBridge] re-arm retry paused - flash in progress")
+                Logger.editor.debug("[ProxyBridge] re-arm retry paused - flash in progress")
                 return
             }
             guard let cal = self.activeCalliope() else {
@@ -826,6 +841,10 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
             replyError(id: id, message: "flash: empty hex")
             return
         }
+        guard !connection.isFlashing else {
+            replyError(id: id, message: NSLocalizedString("Please wait until the current program has been transferred to the Calliope mini.", comment: ""))
+            return
+        }
         let rawName = (args["name"] as? String) ?? "project"
         let safeName = rawName.replacingOccurrences(
             of: "[^A-Za-z0-9._-]+",
@@ -861,6 +880,8 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         }
 
         let hexFile = HexFile(url: tmpURL, name: safeName, date: Date())
+        connection.beginFlash()
+        ownsFlash = true
 
         // A flash request supersedes any pending "disconnected" reflection.
         cancelDisconnectDebounce()
@@ -970,6 +991,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         // Gave up: the mini never (re)appeared in Bluetooth mode.
         if elapsedMs >= Int(Self.flashReconnectMaxSeconds * 1000) {
             cancelFlashReconnect()
+            releaseFlash()
             emitState(status: "disconnected", deviceName: "")
             replyError(id: id, message: NSLocalizedString("Couldn't reach your Calliope mini. Hold A+B and press reset on the mini to turn Bluetooth back on, then try flashing again.", comment: "Proxy bridge: reconnect-before-flash timed out"))
             return
@@ -1021,6 +1043,12 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         timer.resume()
     }
 
+    private func releaseFlash() {
+        guard ownsFlash else { return }
+        ownsFlash = false
+        connection.endFlash()
+    }
+
     private func cancelFlashReconnect() {
         flashReconnectTimer?.cancel()
         flashReconnectTimer = nil
@@ -1051,6 +1079,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
             pendingFlashReplyId = nil
             Self.inFlightFlasher = nil
             connection.setDfuMode(false)
+            releaseFlash()
             replyError(id: id, message: "upload failed: \(error.localizedDescription)")
         }
     }
@@ -1195,6 +1224,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         // the debounce still fires and we go red after the window.
         flashSettleDeadline = Date(timeIntervalSinceNow: Self.flashSettleSeconds)
         connection.setDfuMode(false)
+        releaseFlash()
         if success {
             emitFlashProgress(phase: "finalising", progress: 100)
             sendEvent(kind: "flashDone", data: [:])

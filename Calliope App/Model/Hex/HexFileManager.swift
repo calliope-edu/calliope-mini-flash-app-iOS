@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import os
 
 final class HexFileManager {
     
@@ -79,7 +80,7 @@ final class HexFileManager {
     public static func store(name: String, data: Data, fileExtension: FileExtension, overrideDuplicate: Bool = true) throws -> HexFile? {
         let dir = try self.dir()
         let file = dir.appendingPathComponent(name + "." + fileExtension.rawValue)
-        LogNotify.log("writing file \(file)")
+        Logger.hex.debug("writing file \(file, privacy: .public)")
         if !overrideDuplicate && FileManager.default.fileExists(atPath: file.path) {
             throw NSLocalizedString("File already exists", comment: "")
         }
@@ -90,7 +91,7 @@ final class HexFileManager {
                 PartialFlashManager.clearCache()
             }
         } catch {
-            LogNotify.log("\(error)")
+            Logger.hex.error("\(error, privacy: .public)")
             return nil
         }
         let hexFile = HexFile(url: file, name: name, date: Date())
@@ -99,13 +100,13 @@ final class HexFileManager {
     }
     
     public static func delete(file: HexFile) throws {
-        LogNotify.log("deleting file \(file)")
+        Logger.hex.debug("deleting file \(String(describing: file), privacy: .public)")
         try FileManager.default.removeItem(at: file.url)
         notifyChange()
     }
     
     public static func rename(file: HexFile) throws -> URL {
-        LogNotify.log("renaming file \(file)")
+        Logger.hex.debug("renaming file \(String(describing: file), privacy: .public)")
         // Keep the original extension — a .py must not become a .hex on rename.
         let ext = file.url.pathExtension.isEmpty ? "hex" : file.url.pathExtension
         let newURL = file.url.deletingLastPathComponent().appendingPathComponent(file.name + "." + ext)
@@ -154,13 +155,13 @@ final class HexFileManager {
             do {
                 dirURL = try self.dir()
             } catch {
-                LogNotify.log("HexFile watcher: could not resolve storage dir: \(error)")
+                Logger.hex.error("HexFile watcher: could not resolve storage dir: \(error, privacy: .public)")
                 return
             }
 
             let fd = open(dirURL.path, O_EVTONLY)
             guard fd >= 0 else {
-                LogNotify.log("HexFile watcher: open() failed for \(dirURL.path), errno=\(errno)")
+                Logger.hex.error("HexFile watcher: open() failed for \(dirURL.path, privacy: .public), errno=\(errno, privacy: .public)")
                 return
             }
 
@@ -173,7 +174,7 @@ final class HexFileManager {
             source.setEventHandler {
                 // Any change in directory contents → notify listeners.
                 // The Programs list controller re-queries HexFileManager.stored().
-                LogNotify.log("HexFile watcher: directory changed, posting hexFileChanged")
+                Logger.hex.debug("HexFile watcher: directory changed, posting hexFileChanged")
                 DispatchQueue.main.async {
                     NotificationCenter.default.post(name: NotificationConstants.hexFileChanged, object: self)
                 }
@@ -194,7 +195,7 @@ final class HexFileManager {
             dirWatcherFD = fd
             dirWatcherSource = source
             source.resume()
-            LogNotify.log("HexFile watcher: now watching \(dirURL.path)")
+            Logger.hex.debug("HexFile watcher: now watching \(dirURL.path, privacy: .public)")
         }
     }
 

@@ -8,6 +8,8 @@
 
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
+import os
 
 enum AppsScreenRoute: Hashable {
     case appDetail(url: String, title: String)
@@ -53,6 +55,7 @@ struct AppsScreenView: View {
             AppsDetailView(url: url, title: title, alertPublisher: viewModel)
         case .info(let url):
             WebView(url: URL(string: url))
+                .ignoresSafeArea(.container, edges: .bottom)
                 .subpageTitle(Text("Apps Info"))
         case .sensordata:
             SensordataView(viewModel: sensordataViewModel, navigator: AppsSensordataNavigator(router: router))
@@ -81,11 +84,46 @@ struct AppsDetailView: View {
     let alertPublisher: Alertable
     @Environment(\.deviceConnection) private var connection
     @Environment(\.connectionPanel) private var connectionPanel
+    @State private var downloadedFile: URL?
 
     var body: some View {
-        RepresentableWBWebView(url: URL(string: url)!, alertPublisher: alertPublisher, connection: connection, connectionPanel: connectionPanel)
-            .background(DisableSwipeBackGestureView())
-            .subpageTitle(Text(verbatim: title))
+        RepresentableWBWebView(url: URL(string: url)!, alertPublisher: alertPublisher, connection: connection, connectionPanel: connectionPanel) { file in
+            downloadedFile = file
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+        .background(DisableSwipeBackGestureView())
+        .subpageTitle(Text(verbatim: title))
+        .fileExporter(
+            isPresented: Binding(get: { downloadedFile != nil }, set: { if !$0 { downloadedFile = nil } }),
+            document: DownloadedFileDocument(url: downloadedFile),
+            contentType: downloadedFile.flatMap { UTType(filenameExtension: $0.pathExtension) } ?? .data,
+            defaultFilename: downloadedFile?.lastPathComponent
+        ) { result in
+            if case .failure(let error) = result {
+                Logger.app.error("Saving downloaded file failed: \(error, privacy: .public)")
+            }
+        }
+    }
+}
+
+private struct DownloadedFileDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+
+    let url: URL?
+
+    init(url: URL?) {
+        self.url = url
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        url = nil
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        guard let url else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try FileWrapper(url: url, options: .immediate)
     }
 }
 

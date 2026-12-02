@@ -449,6 +449,7 @@ struct MatrixView<ViewModelType: MatrixConnectionViewModelProtocol>: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
 
     let spacing: CGFloat = 8
+    private let cascadeStepDuration: Double = 0.04
 
     var body: some View {
         GeometryReader { geometry in
@@ -499,7 +500,7 @@ struct MatrixView<ViewModelType: MatrixConnectionViewModelProtocol>: View {
             let column = position.column
             for row in position.row..<5 {
                 visitedCells.insert(MatrixPosition(row: row, column: column))
-                let delay = Double(row - position.row) * 0.08
+                let delay = Double(row - position.row) * cascadeStepDuration
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     bouncingCells[row][column] = true
                     viewModel.matrix[row][column] = true
@@ -513,7 +514,7 @@ struct MatrixView<ViewModelType: MatrixConnectionViewModelProtocol>: View {
             let column = position.column
             for row in 0..<5 {
                 visitedCells.insert(MatrixPosition(row: row, column: column))
-                let delay = Double(abs(row - position.row)) * 0.08
+                let delay = Double(abs(row - position.row)) * cascadeStepDuration
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     bouncingCells[row][column] = true
                     viewModel.matrix[row][column] = false
@@ -672,7 +673,7 @@ struct GlassElementModifier: ViewModifier {
         // Simulates a 5-second transfer; a failure stops at 60%. Cancel in the panel ends it as failed.
         func startButton(_ title: String, result: TransferResult, isIndeterminate: Bool = false) -> some View {
             Button(title) {
-                uploadViewModel.startProgress(isIndeterminate: isIndeterminate, statusText: isIndeterminate ? "Transferring to Calliope" : "")
+                uploadViewModel.startProgress(isIndeterminate: isIndeterminate, statusText: isIndeterminate ? "Transferring to Calliope" : "", cancel: {})
                 let end = result == .succeeded ? 1.0 : 0.6
                 timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
                     Task { @MainActor in

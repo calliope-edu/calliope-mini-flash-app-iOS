@@ -260,7 +260,7 @@ struct ChartHeaderView: View {
             selectedOption: $viewModel.selectedSensor,
             onSelectionChanged: viewModel.selectSensor,
             placeholder: viewModel.sensorOptions.count > 0
-            ? String(localized: "Select Sensor") : String(localized: "No Sensor Available")
+            ? String(localized: "Select Data Type") : String(localized: "No Sensor Available")
         ).disabled(
             viewModel.sensorOptions.count == 0
                 || viewModel.data.count != 0

@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import os
 
 class TileData<ItemType: HasTileItem>: ObservableObject {
     @Published var rightItems: [ItemType] = []
@@ -294,7 +295,7 @@ struct TilePageLayout_Previews: PreviewProvider {
             ),
         ]
         let callback: (TestTile) -> Void = { testTile in
-            LogNotify.log("Clicked on \(testTile.tileItem.title)")
+            Logger.app.debug("Clicked on \(testTile.tileItem.title, privacy: .public)")
         }
         let tileData = TileData<TestTile>(rightItems: rightItems)
         TilePageLayout(leftItem: leftItem, data: tileData, leftItemOnTap: callback, rightItemsOnTap: callback)

@@ -9,6 +9,7 @@
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
+import os
 
 enum ProjectAndSensorsRoute: Hashable {
     case project(id: Int64)
@@ -188,7 +189,7 @@ struct SensordataView<ViewModelType: SensorDataViewModelProtocol & ObservableObj
                         uploadViewModel.finishProgress()
                         navigator.push(.dataLogger(url: tempURL))
                     } catch {
-                        LogNotify.log("Failed to store datalogger data: \(error)")
+                        Logger.data.error("Failed to store datalogger data: \(error, privacy: .public)")
                         uploadViewModel.finishProgress()
                     }
                 }

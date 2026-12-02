@@ -7,6 +7,7 @@
 //
 
 import GRDB
+import os
 struct Group: Codable, FetchableRecord, PersistableRecord {
     
     static let databaseTableName = "groups"
@@ -25,7 +26,7 @@ struct Group: Codable, FetchableRecord, PersistableRecord {
                 tempGroup?.id = db.lastInsertedRowID
             }
         } catch {
-            LogNotify.log("Failed to insert group: \(error)")
+            Logger.data.error("Failed to insert group: \(error, privacy: .public)")
         }
         DatabaseManager.notifyChange()
         return tempGroup
@@ -39,7 +40,7 @@ struct Group: Codable, FetchableRecord, PersistableRecord {
                 retrievedGroups = retrievedGroups.filter{ $0.projectsId != nil && $0.projectsId! == projectId}
             }
         } catch {
-            LogNotify.log("Error fetching group from database: \(error)")
+            Logger.data.error("Error fetching group from database: \(error, privacy: .public)")
         }
         return retrievedGroups
     }
@@ -48,10 +49,10 @@ struct Group: Codable, FetchableRecord, PersistableRecord {
         do {
             try DatabaseManager.shared.databaseQueue?.write { db in
                 try Group.deleteOne(db, key:groupId)
-                LogNotify.log("Deleted group with id \(groupId)")
+                Logger.data.debug("Deleted group with id \(groupId, privacy: .public)")
             }
         } catch {
-            LogNotify.log("Error deleting group from database: \(error)")
+            Logger.data.error("Error deleting group from database: \(error, privacy: .public)")
         }
     }
 }
@@ -64,6 +65,6 @@ extension Group {
             t.column("projectsId", .double).notNull()
             t.foreignKey(["projectsId"], references: "projects", onDelete: .cascade)
         }
-        LogNotify.log("group table created")
+        Logger.data.debug("group table created")
     }
 }

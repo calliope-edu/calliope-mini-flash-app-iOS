@@ -9,6 +9,7 @@
 import CoreLocation
 import Foundation
 import GRDB
+import os
 
 struct Value: Codable, FetchableRecord, PersistableRecord {
 
@@ -27,7 +28,7 @@ struct Value: Codable, FetchableRecord, PersistableRecord {
                 try Value(value: value, time: (Date().timeIntervalSinceReferenceDate * 100).rounded(toPlaces: 0), lat: coordinates?.latitude, long: coordinates?.longitude, chartsId: chartsId).insert(db)
             }
         } catch {
-            LogNotify.log("Failed to insert value: \(error)")
+            Logger.data.error("Failed to insert value: \(error, privacy: .public)")
         }
         DatabaseManager.notifyChange()
     }
@@ -41,7 +42,7 @@ struct Value: Codable, FetchableRecord, PersistableRecord {
                 })
             }
         } catch {
-            LogNotify.log("Error fetching values from database: \(error)")
+            Logger.data.error("Error fetching values from database: \(error, privacy: .public)")
         }
         return retrievedValues
     }
@@ -57,7 +58,7 @@ extension Value {
             t.column("chartsId", .text).notNull()
             t.foreignKey(["chartsId"], references: "charts", onDelete: .cascade)
         }
-        LogNotify.log("value table created")
+        Logger.data.debug("value table created")
     }
 
 }

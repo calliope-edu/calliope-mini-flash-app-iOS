@@ -10,6 +10,7 @@ import AVFoundation
 import Foundation
 import SwiftUI
 import Vision
+import os
 
 struct QRCodeView: View {
     @StateObject private var camera = CameraManager()
@@ -19,6 +20,7 @@ struct QRCodeView: View {
 
         ZStack {
             CameraPreview(session: camera.session, qrFrame: $camera.qrFrame)
+                .ignoresSafeArea(.container, edges: .bottom)
                 .onAppear {
                     camera.start()
                 }
@@ -65,7 +67,7 @@ final class CameraManager: NSObject, ObservableObject, AVCaptureMetadataOutputOb
         super.init()
         guard let device = AVCaptureDevice.default(for: AVMediaType.video), let input = try? AVCaptureDeviceInput(device: device)
         else {
-            LogNotify.error("Cannot capture video")
+            Logger.editor.error("Cannot capture video")
             return
         }
         session.addInput(input)

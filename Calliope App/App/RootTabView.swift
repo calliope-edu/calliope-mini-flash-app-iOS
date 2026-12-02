@@ -9,6 +9,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import os
 
 struct RootTabView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -66,6 +67,8 @@ struct RootTabView: View {
             .tint(Color("calliope-lilablau"))
             
             MatrixConnectionView(viewModel: matrixConnectionViewModel)
+                // Keeps the panel unaffected by the Campus tab's dark window override
+                .environment(\.colorScheme, .light)
                 .offset(x: -8, y: tabsShowingSubpage.contains(coordinator.selectedTab) ? 8 : 0)
                 // The navigation push/pop transaction would otherwise animate the offset too
                 .animation(nil, value: tabsShowingSubpage.contains(coordinator.selectedTab))
@@ -73,9 +76,9 @@ struct RootTabView: View {
         .modifier(AlertModifier(alert: matrixConnectionViewModel.alertBinding))
         .modifier(AlertModifier(alert: rootAlertPublisher.alertBinding))
         .modifier(AlertModifier(alert: uploadViewModel.alertBinding))
-        .sheet(isPresented: $uploadViewModel.isSharingLog) {
-            ActivityView(items: [LogNotify.recentLog])
-        }
+        #if DEBUG
+        .modifier(ShareLogOnShake())
+        #endif
         .environmentObject(uploadViewModel)
         .environment(\.deviceConnection, dependencies.connection)
         .environment(\.documentStorage, dependencies.documentStorage)
@@ -139,7 +142,7 @@ struct RootTabView: View {
     // SwiftUI passes universal links to onOpenURL as URLs.
     private func handleOpenURL(_ url: URL) {
         if url.isFileURL, FileExtension(rawValue: url.pathExtension.lowercased()) == .hex {
-            LogNotify.log("received \(url.lastPathComponent)")
+            Logger.app.info("received \(url.lastPathComponent, privacy: .public)")
             HexFileStoreDialog.showStoreHexUI(
                 alertPublisher: rootAlertPublisher,
                 uploadViewModel: uploadViewModel,
@@ -152,7 +155,7 @@ struct RootTabView: View {
         }
 
         if url.scheme == "http" || url.scheme == "https" {
-            LogNotify.log("Received universal link: \(url.absoluteString)")
+            Logger.app.info("Received universal link: \(url.absoluteString, privacy: .public)")
             openMakeCode(url: url)
         }
     }
@@ -173,7 +176,7 @@ struct RootTabView: View {
             let originalUrl = url.absoluteString
             if let redirectedUrl = components.url {
                 url = redirectedUrl
-                LogNotify.log("Redirected development domain (\(originalUrl)) to makecode (\(url.absoluteString))")
+                Logger.app.debug("Redirected development domain (\(originalUrl, privacy: .public)) to makecode (\(url.absoluteString, privacy: .public))")
             }
         }
         #endif

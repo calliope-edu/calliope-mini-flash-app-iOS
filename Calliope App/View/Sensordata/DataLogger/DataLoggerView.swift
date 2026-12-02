@@ -9,6 +9,7 @@
 import Foundation
 import SwiftUI
 import WebKit
+import os
 
 class DataLoggerWebView: WKWebView, WKNavigationDelegate, WKScriptMessageHandler {
     let saveCSV: (String) -> Void
@@ -46,8 +47,8 @@ class DataLoggerWebView: WKWebView, WKNavigationDelegate, WKScriptMessageHandler
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        LogNotify.log("Message name: \(message.name)")
-        LogNotify.log("Message Body: \(message.body)")
+        Logger.data.debug("Message name: \(message.name, privacy: .public)")
+        Logger.data.debug("Message Body: \(String(describing: message.body), privacy: .public)")
         if message.name == "readBlob", let body = message.body as? String,
             body != "downloadHandler"
         {
@@ -67,7 +68,7 @@ class DataLoggerWebView: WKWebView, WKNavigationDelegate, WKScriptMessageHandler
         script = script + "xhr.send();"
 
         self.evaluateJavaScript(script) { (results, error) in
-            LogNotify.log("\(results ?? "")")
+            Logger.data.debug("\(String(describing: results ?? ""), privacy: .public)")
         }
     }
 }
@@ -104,6 +105,7 @@ struct DataLoggerView: View {
 
     var body: some View {
         RepresentedDataLoggerWebView(html: viewModel.html, saveCSV: viewModel.saveCSV)
+            .ignoresSafeArea(.container, edges: .bottom)
             .modifier(AlertModifier(alert: viewModel.alertBinding))
     }
 }

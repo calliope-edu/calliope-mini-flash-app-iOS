@@ -963,6 +963,16 @@
         }
       }
     },
+    "Create Project" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projekt erstellen"
+          }
+        }
+      }
+    },
     "Create the program with the respective data and define the required columns and set the corresponding sensor data as values." : {
       "localizations" : {
         "de" : {
@@ -1214,6 +1224,7 @@
       }
     },
     "Don't save" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1831,6 +1842,7 @@
       }
     },
     "Mini_Blocks_Program" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1839,6 +1851,12 @@
           }
         }
       }
+    },
+    "Mini_Blocks_Program_V2" : {
+
+    },
+    "Mini_Blocks_Program_V3" : {
+
     },
     "Minimum" : {
       "extractionState" : "manual",
@@ -2189,6 +2207,16 @@
         }
       }
     },
+    "Please wait until the current program has been transferred to the Calliope mini." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte warte, bis das aktuelle Programm auf den Calliope mini übertragen wurde."
+          }
+        }
+      }
+    },
     "Press \"Show Data\" on the Sensordata page to display the recorded data, or \"Import Data\" to open a MY_DATA.HTM file." : {
       "localizations" : {
         "de" : {
@@ -2462,13 +2490,13 @@
         }
       }
     },
-    "Select Sensor" : {
+    "Select Data Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor Auswählen"
+            "value" : "Datentyp auswählen"
           }
         }
       }
@@ -2566,17 +2594,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Teilen"
-          }
-        }
-      }
-    },
-    "Share log" : {
-      "comment" : "Action to share the in-app log",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log teilen"
           }
         }
       }
@@ -2975,6 +2992,16 @@
         }
       }
     },
+    "Transfer in progress" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung läuft"
+          }
+        }
+      }
+    },
     "Transfer Program" : {
       "localizations" : {
         "de" : {
@@ -3064,6 +3091,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übertragung läuft"
+          }
+        }
+      }
+    },
+    "Unknown Sensor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannter Sensor"
           }
         }
       }

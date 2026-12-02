@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import os
 
 class ProjectViewModel: ObservableObject, Alertable {
 
@@ -35,7 +36,7 @@ class ProjectViewModel: ObservableObject, Alertable {
 
     func loadGroups() {
         guard project != nil else {
-            LogNotify.error("Project was not set. This is not supposed to happen.")
+            Logger.data.error("Project was not set. This is not supposed to happen.")
             return
         }
         let groups = Group.fetchGroupsBy(projectId: project!.id!)
@@ -124,7 +125,7 @@ class ProjectViewModel: ObservableObject, Alertable {
 
     func addGroup() {
         guard let project = project else {
-            LogNotify.error("Project is nil. This should not happen.")
+            Logger.data.error("Project is nil. This should not happen.")
             return
         }
         guard let group = Group.insertGroup(projectsId: project.id!) else {

@@ -9,6 +9,7 @@ import Foundation
 
 enum UploadError: Error {
     case notConnected
+    case alreadyFlashing
     case incompatibleHex
     case connectionLost
     case dfu(String)

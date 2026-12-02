@@ -7,6 +7,7 @@
 
 import UIKit
 import NordicDFU
+import os
 
 final class FlashJob {
 
@@ -31,10 +32,10 @@ final class FlashJob {
     func start() {
         // Must happen before beginBackgroundTask, the screen has to stay on while flashing.
         UIApplication.shared.isIdleTimerDisabled = true
-        LogNotify.log("🔋 Idle timer disabled - screen will stay on during flashing")
+        Logger.flash.debug("🔋 Idle timer disabled - screen will stay on during flashing")
 
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "flashing") {
-            LogNotify.log("⚠️ Background task expiring - the app must stay in the foreground while flashing")
+            Logger.flash.error("⚠️ Background task expiring - the app must stay in the foreground while flashing")
         }
 
         // A device still running the Blocks/Campus runtime needs a full DFU, and only a live GATT probe can tell.
@@ -47,22 +48,8 @@ final class FlashJob {
         }
     }
 
-    func cancel() {
-        guard !isEnded else { return }
-        _ = target.cancelUpload()
-        end()
-        emit(.cancelled)
-    }
-
     func connectionLost() {
         fail(.connectionLost)
-    }
-
-    // Replaced by a newer upload: stop quietly, the new upload owns the UI.
-    func abandon() {
-        guard !isEnded else { return }
-        _ = target.cancelUpload()
-        end(resetDfuMode: false)
     }
 
     // MARK: - Private Helpers
@@ -84,7 +71,7 @@ final class FlashJob {
         if let flashable = target as? FlashableBLECalliope {
             // Must not capture self: the target would otherwise retain this job.
             flashable.requestDisconnectCallback = { [connection] in
-                LogNotify.log("[PartialFlash] Disconnect requested - triggering immediate disconnect")
+                Logger.flash.info("[PartialFlash] Disconnect requested - triggering immediate disconnect")
                 connection.disconnectForReboot()
             }
         }
@@ -104,21 +91,19 @@ final class FlashJob {
 
     private func fail(_ error: UploadError) {
         guard !isEnded else { return }
-        LogNotify.error("Upload failed: \(error)")
+        Logger.flash.error("Upload failed: \(String(describing: error), privacy: .public)")
         end()
         emit(.failed(error))
     }
 
-    private func end(resetDfuMode: Bool = true) {
+    private func end() {
         isEnded = true
         UIApplication.shared.isIdleTimerDisabled = false
         if backgroundTask != .invalid {
             UIApplication.shared.endBackgroundTask(backgroundTask)
             backgroundTask = .invalid
         }
-        if resetDfuMode {
-            connection.setDfuMode(false)
-        }
+        connection.setDfuMode(false)
         onEnd?()
     }
 
@@ -145,22 +130,32 @@ extension FlashJob: DFUProgressDelegate, DFUServiceDelegate, LoggerDelegate {
     }
 
     func logWith(_ level: LogLevel, message: String) {
-        LogNotify.log("DFU Message: \(message)")
+        // The library logs several lines per data object even at .info and .application.
+        switch level {
+        case .debug, .verbose, .info, .application:
+            Logger.flash.debug("DFU: \(message, privacy: .public)")
+        case .warning:
+            Logger.flash.notice("DFU warning: \(message, privacy: .public)")
+        case .error:
+            Logger.flash.error("DFU error: \(message, privacy: .public)")
+        @unknown default:
+            Logger.flash.debug("DFU: \(message, privacy: .public)")
+        }
     }
 
     func dfuStateDidChange(to state: DFUState) {
-        LogNotify.log("DFU State change: \(state)")
+        Logger.flash.info("DFU State change: \(String(describing: state), privacy: .public)")
         switch state {
         case .completed:
             complete()
         case .aborted:
             if Calliope.isConnectionSwitching {
-                LogNotify.log("Connection switching - suppressing abort message")
+                Logger.flash.debug("Connection switching - suppressing abort message")
                 return
             }
             // Dismissing the export picker is no error, and the USB connection stays so the next flash reopens the picker.
             if (target as? USBCalliope)?.lastExportCancelledByUser == true {
-                LogNotify.log("Export picker cancelled by user - suppressing abort message")
+                Logger.flash.debug("Export picker cancelled by user - suppressing abort message")
                 guard !isEnded else { return }
                 end()
                 emit(.cancelled)
@@ -173,9 +168,9 @@ extension FlashJob: DFUProgressDelegate, DFUServiceDelegate, LoggerDelegate {
     }
 
     func dfuError(_ error: DFUError, didOccurWithMessage message: String) {
-        LogNotify.log("DFU Error \(error) while uploading: \(message)")
+        Logger.flash.error("DFU Error \(String(describing: error), privacy: .public) while uploading: \(message, privacy: .public)")
         if Calliope.isConnectionSwitching {
-            LogNotify.log("Connection switching - suppressing error message")
+            Logger.flash.debug("Connection switching - suppressing error message")
             return
         }
         fail(.dfu(message))

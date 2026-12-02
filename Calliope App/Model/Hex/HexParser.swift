@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct HexParser {
     
@@ -46,20 +47,20 @@ struct HexParser {
         let relevantLines: Set<String> = [firstLine, secondLine]
 
         // Debug logging
-        LogNotify.log("[HexParser] First line: \(firstLine.prefix(60))")
-        LogNotify.log("[HexParser] Second line: \(secondLine.prefix(60))")
+        Logger.hex.debug("[HexParser] First line: \(firstLine.prefix(60), privacy: .public)")
+        Logger.hex.debug("[HexParser] Second line: \(secondLine.prefix(60), privacy: .public)")
 
         // Check which versions match
         var detectedVersions = Set<HexVersion>()
         for version in HexVersion.allCases {
             if relevantLines.contains(version.rawValue) {
                 detectedVersions.insert(version)
-                LogNotify.log("[HexParser] Matched version: \(version)")
+                Logger.hex.debug("[HexParser] Matched version: \(String(describing: version), privacy: .public)")
             }
         }
 
         if detectedVersions.isEmpty {
-            LogNotify.log("[HexParser] No matching version found - returning .invalid")
+            Logger.hex.notice("[HexParser] No matching version found - returning .invalid")
         }
 
         return detectedVersions.isEmpty ? [.invalid] : detectedVersions
