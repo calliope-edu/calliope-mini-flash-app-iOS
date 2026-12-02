@@ -1842,6 +1842,7 @@
       }
     },
     "Mini_Blocks_Program" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1850,6 +1851,12 @@
           }
         }
       }
+    },
+    "Mini_Blocks_Program_V2" : {
+
+    },
+    "Mini_Blocks_Program_V3" : {
+
     },
     "Minimum" : {
       "extractionState" : "manual",

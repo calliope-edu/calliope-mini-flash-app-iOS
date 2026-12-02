@@ -68,7 +68,7 @@ class CalliopeMiniBlocksViewModel: CalliopeMiniBlocksViewModelProtocol, Observab
 
     func uploadBlocksV2Program() {
         let program = DefaultProgram(
-            programName: NSLocalizedString("Mini_Blocks_Program", comment: ""),
+            programName: NSLocalizedString("Mini_Blocks_Program_V2", comment: ""),
             url: "https://go.calliope.cc/downloads/BlocksV2.hex"
         )
         uploadViewModel.upload(downloadable: program)
@@ -76,7 +76,7 @@ class CalliopeMiniBlocksViewModel: CalliopeMiniBlocksViewModelProtocol, Observab
 
     func uploadBlocksV3Program() {
         let program = DefaultProgram(
-            programName: NSLocalizedString("Mini_Blocks_Program", comment: ""),
+            programName: NSLocalizedString("Mini_Blocks_Program_V3", comment: ""),
             url: "https://go.calliope.cc/downloads/BlocksV3.hex"
         )
         uploadViewModel.upload(downloadable: program)
