@@ -80,6 +80,42 @@ final class FlashServiceTests: XCTestCase {
         XCTAssertEqual(receivedEvents(), ["progress(0.0)", "completed"])
     }
 
+    func testFlashIsRejectedWhileAnotherEntryPointIsFlashing() {
+        connection.beginFlash()
+        flash()
+
+        XCTAssertEqual(receivedEvents(), ["failed(alreadyFlashing)"])
+        XCTAssertTrue(connection.isFlashing)
+    }
+
+    func testFlashHoldsTheSharedLockUntilItEnds() {
+        flash()
+        XCTAssertTrue(connection.isFlashing)
+
+        device.reportState(.completed)
+        XCTAssertFalse(connection.isFlashing)
+    }
+
+    func testFailedFlashReleasesTheSharedLock() {
+        flash()
+        device.reportError("Device disconnected")
+
+        XCTAssertFalse(connection.isFlashing)
+    }
+
+    func testLostConnectionReleasesTheSharedLock() {
+        flash()
+        connection.loseConnection()
+
+        XCTAssertFalse(connection.isFlashing)
+    }
+
+    func testRejectedFlashDoesNotTakeTheSharedLock() {
+        flash(FakeHex(hexTypes: [.v2]))
+
+        XCTAssertFalse(connection.isFlashing)
+    }
+
     func testConnectionLossEndsTheFlash() {
         flash()
         connection.loseConnection()

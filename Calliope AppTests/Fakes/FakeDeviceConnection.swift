@@ -25,6 +25,7 @@ final class FakeDeviceConnection: DeviceConnectionService {
     var isUsbMode = false
     var isUsbConnected = false
     var isBluetoothAvailable = true
+    private(set) var isFlashing = false
     var deviceDisconnected: AnyPublisher<String, Never> {
         Empty().eraseToAnyPublisher()
     }
@@ -37,4 +38,6 @@ final class FakeDeviceConnection: DeviceConnectionService {
     func reconnect(preferredName: String?) {}
     func setDfuMode(_ enabled: Bool) {}
     func disconnectForReboot() {}
+    func beginFlash() { isFlashing = true }
+    func endFlash() { isFlashing = false }
 }
