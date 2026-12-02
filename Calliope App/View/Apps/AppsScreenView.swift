@@ -54,6 +54,7 @@ struct AppsScreenView: View {
             AppsDetailView(url: url, title: title, alertPublisher: viewModel)
         case .info(let url):
             WebView(url: URL(string: url))
+                .ignoresSafeArea(.container, edges: .bottom)
                 .subpageTitle(Text("Apps Info"))
         case .sensordata:
             SensordataView(viewModel: sensordataViewModel, navigator: AppsSensordataNavigator(router: router))
@@ -88,6 +89,7 @@ struct AppsDetailView: View {
         RepresentableWBWebView(url: URL(string: url)!, alertPublisher: alertPublisher, connection: connection, connectionPanel: connectionPanel) { file in
             downloadedFile = file
         }
+        .ignoresSafeArea(.container, edges: .bottom)
         .background(DisableSwipeBackGestureView())
         .subpageTitle(Text(verbatim: title))
         .fileExporter(
