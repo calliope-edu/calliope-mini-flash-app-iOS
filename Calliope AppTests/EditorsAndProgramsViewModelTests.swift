@@ -6,6 +6,7 @@
 //
 
 import Combine
+import UIKit
 import XCTest
 @testable import Calliope_App
 
@@ -64,6 +65,21 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
 
         settings.isArcadeEnabled = false
         notificationCenter.post(name: UserDefaults.didChangeNotification, object: nil)
+
+        wait(for: [updated], timeout: 1)
+        observer.cancel()
+    }
+
+    func testReturningToTheAppUpdatesTheEditors() {
+        let viewModel = makeViewModel()
+        let updated = expectation(description: "editors updated")
+        let observer = viewModel.$editors.dropFirst().sink { editors in
+            XCTAssertFalse(editors.map(\.name).contains("Micropython"))
+            updated.fulfill()
+        }
+
+        settings.isMicroPythonEnabled = false
+        notificationCenter.post(name: UIApplication.willEnterForegroundNotification, object: nil)
 
         wait(for: [updated], timeout: 1)
         observer.cancel()

@@ -56,8 +56,9 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
         self.uploadViewModel = uploadViewModel
         self.settings = settings
         editors = enabledEditors()
-        // Also posted when the user returns from changing the switches in the Settings app
+        // didChangeNotification is not reliably posted for changes made in the Settings app, so also reload on returning to the app
         settingsObserver = notificationCenter.publisher(for: UserDefaults.didChangeNotification)
+            .merge(with: notificationCenter.publisher(for: UIApplication.willEnterForegroundNotification))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reloadEditors() }
     }
