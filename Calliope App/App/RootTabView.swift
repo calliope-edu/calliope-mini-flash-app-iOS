@@ -79,6 +79,9 @@ struct RootTabView: View {
         .sheet(isPresented: $uploadViewModel.isSharingLog) {
             ActivityView(items: [LogNotify.recentLog])
         }
+        #if DEBUG
+        .modifier(ShareLogOnShake())
+        #endif
         .environmentObject(uploadViewModel)
         .environment(\.deviceConnection, dependencies.connection)
         .environment(\.documentStorage, dependencies.documentStorage)
