@@ -7,6 +7,7 @@
 
 import CoreBluetooth
 import UIKit
+import os
 
 class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     
@@ -37,7 +38,9 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     
     private(set) var state: CalliopeDiscoveryState = .initialized {
         didSet {
-            LogNotify.log("Calliope mini discovery state: \(state)")
+            if state != oldValue {
+                Logger.ble.debug("Calliope mini discovery state: \(String(describing: self.state), privacy: .public)")
+            }
             updateQueue.async {
                 self.updateBlock()
             }
@@ -46,7 +49,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     
     private(set) var discoveredCalliopes: [String: DiscoveredDevice] = [:] {
         didSet {
-            LogNotify.log("discovered: \(discoveredCalliopes)")
+            Logger.ble.debug("discovered: \(self.discoveredCalliopes, privacy: .public)")
             redetermineState()
         }
     }
@@ -57,14 +60,14 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         didSet {
             if let connectingCalliope = self.connectingCalliope {
                 if connectingCalliope is DiscoveredBLEDevice {
-                    LogNotify.log("Connect to Bluetooth Calliope mini")
+                    Logger.ble.info("Connect to Bluetooth Calliope mini")
                     let connectingBLECalliope = connectingCalliope as! DiscoveredBLEDevice
                     connectedCalliope = nil
                     self.centralManager.connect(connectingBLECalliope.peripheral, options: nil)
                     //manual timeout (system timeout is too long)
                     bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + .seconds(BluetoothConstants.connectTimeout)) {
                         if self.connectedCalliope == nil {
-                            LogNotify.log("disabling auto connect for \(connectingCalliope)")
+                            Logger.ble.error("disabling auto connect for \(connectingCalliope, privacy: .public)")
                             self.centralManager.cancelPeripheralConnection(connectingBLECalliope.peripheral)
                             self.updateQueue.async {
                                 self.errorBlock(NSLocalizedString("Connection to Calliope mini timed out!", comment: ""))
@@ -73,7 +76,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
                     }
                 }
                 if connectingCalliope is DiscoveredUSBDevice {
-                    LogNotify.log("Connect to USB Calliope mini")
+                    Logger.usb.info("Connect to USB Calliope mini")
                     let connectingUSBCalliope = connectingCalliope as! DiscoveredUSBDevice
                     connectedUSBCalliope = connectingUSBCalliope
                     connectedUSBCalliope?.usageReadyCalliope = USBCalliope(destination: connectingUSBCalliope.destination)
@@ -81,7 +84,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
                     if !connectingUSBCalliope.destination.picksPerFlash {
                         dispatchUSBCalliopePolling()
                     }
-                    LogNotify.log("Calliope mini Discovery State now: \(state)")
+                    Logger.ble.debug("Calliope mini Discovery State now: \(String(describing: self.state), privacy: .public)")
                 }
                 
             }
@@ -187,7 +190,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         guard context?.isConnectionEnabled ?? false else {
            return
         }
-        LogNotify.log("attempt reconnect")
+        Logger.ble.info("attempt reconnect")
         guard let (lastConnectedUUID, lastConnectedName) = self.lastConnected,
               let lastCalliope = centralManager.retrievePeripherals(withIdentifiers: [lastConnectedUUID]).first
         else {
@@ -200,7 +203,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         self.discoveredCalliopes.updateValue(calliope, forKey: lastConnectedName)
         self.discoveredCalliopeUUIDNameMap.updateValue(lastConnectedName, forKey: lastCalliope.identifier)
         //auto-reconnect
-        LogNotify.log("reconnect to: \(calliope)")
+        Logger.ble.info("reconnect to: \(calliope, privacy: .public)")
         delay(time: 0) {
             self.connectingCalliope = calliope
         }
@@ -249,13 +252,13 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     
     func retryCalliopeDiscovery(_ targetCalliope: DiscoveredDevice) {
         if isInBackground || self.connectedCalliope != nil || self.retryCount >= BluetoothConstants.maxRetryCount {
-            LogNotify.log("Stopping retrying due to: isInBackground \(isInBackground) - retrycount (current: \(retryCount), max: \(BluetoothConstants.maxRetryCount)) - connected - \(connectedCalliope != nil)")
+            Logger.ble.info("Stopping retrying due to: isInBackground \(self.isInBackground, privacy: .public) - retrycount (current: \(self.retryCount, privacy: .public), max: \(BluetoothConstants.maxRetryCount, privacy: .public)) - connected - \(self.connectedCalliope != nil, privacy: .public)")
             retryCount = 0
             return
         }
         
         self.retryCount += 1
-        LogNotify.log("Trying reconnection \(retryCount)/\(BluetoothConstants.maxRetryCount)")
+        Logger.ble.notice("Trying reconnection \(self.retryCount, privacy: .public)/\(BluetoothConstants.maxRetryCount, privacy: .public)")
         self.connectToCalliope(targetCalliope)
         
         bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + .seconds(BluetoothConstants.retryDelay)) {
@@ -318,7 +321,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     // Disconnect for reboot - keeps connectedCalliope reference for automatic reconnection
     func disconnectForReboot() {
         if let connectedCalliope = self.connectedCalliope {
-            LogNotify.log("[PartialFlash] Disconnecting for reboot - will auto-reconnect")
+            Logger.flash.info("[PartialFlash] Disconnecting for reboot - will auto-reconnect")
             self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
             // Don't clear connectedCalliope - let didDisconnectPeripheral handle reconnection
         }
@@ -333,7 +336,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             state = .initialized
             return
         }
-        LogNotify.log("USB destination picked per flash: \(destination.picksPerFlash)")
+        Logger.usb.info("USB destination picked per flash: \(destination.picksPerFlash, privacy: .public)")
 
         let discoveredCalliope = DiscoveredUSBDevice(name: CalliopeDiscovery.usbCalliopeName, destination: destination)
         disconnectFromCalliope()
@@ -370,7 +373,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        LogNotify.log("disconnected from \(peripheral.name ?? "unknown device"), with error: \(error?.localizedDescription ?? "none")")
+        Logger.ble.notice("disconnected from \(peripheral.name ?? "unknown device", privacy: .public), with error: \(error?.localizedDescription ?? "none", privacy: .public)")
         // If Usage Ready Calliope is rebooting, automatically reconnect to the calliope
         if let connectedCalliope = connectedCalliope, connectedCalliope.shouldReconnectAfterReboot() {
             connectedCalliope.rebootingCalliope = connectedCalliope.usageReadyCalliope
@@ -400,7 +403,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             // Das passiert oft nach Verwendung einer anderen App (z.B. Blocks mit UART)
             // Lösche lastConnected, damit nicht erneut automatisch verbunden wird
             if (error as? CBError)?.errorCode == 14 {
-                LogNotify.log("CBError 14: Clearing lastConnected to prevent auto-reconnect loop")
+                Logger.ble.info("CBError 14: Clearing lastConnected to prevent auto-reconnect loop")
                 lastConnected = nil
                 
                 // Entferne das Gerät aus den entdeckten Geräten
@@ -465,7 +468,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
 //            LogNotify.log("USB Calliope reachability state: (\(usbCalliope.isConnected()), \(usbCalliope.writeInProgress), \(self.isInBackground), \(self.backoff))")
             if usbCalliope.isConnected() || usbCalliope.writeInProgress || self.isInBackground { // happy path
                 if self.currentRetries > 0 {
-                    LogNotify.log("USB Calliope mini reachable after \(self.currentRetries) retries: (\(usbCalliope.isConnected()), \(usbCalliope.writeInProgress), \(self.isInBackground), \(self.backoff))")
+                    Logger.usb.info("USB Calliope mini reachable after \(self.currentRetries, privacy: .public) retries: (\(usbCalliope.isConnected(), privacy: .public), \(usbCalliope.writeInProgress, privacy: .public), \(self.isInBackground, privacy: .public), \(self.backoff, privacy: .public))")
                     self.currentRetries = 0
                 }
                 self.dispatchUSBCalliopePolling(usbCalliope.writeInProgress)
@@ -473,7 +476,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             }
           
             // calliope not reachable path
-            LogNotify.log("USB Calliope mini not reachable (\(usbCalliope.isConnected()), \(usbCalliope.writeInProgress), \(self.isInBackground), \(self.backoff)), \(self.currentRetries < self.MAX_RETRIES ? "retrying" : "disconnecting")")
+            Logger.usb.info("USB Calliope mini not reachable (\(usbCalliope.isConnected(), privacy: .public), \(usbCalliope.writeInProgress, privacy: .public), \(self.isInBackground, privacy: .public), \(self.backoff, privacy: .public)), \(self.currentRetries < self.MAX_RETRIES ? "retrying" : "disconnecting", privacy: .public)")
             if self.currentRetries < self.MAX_RETRIES { // retry path
                 self.currentRetries += 1
                 self.dispatchUSBCalliopePolling()
