@@ -22,6 +22,7 @@ protocol SettingsStore: AnyObject {
     var isMakeCodeEnabled: Bool { get }
     var isRobertaEnabled: Bool { get }
     var isArcadeEnabled: Bool { get }
+    var isMicroPythonEnabled: Bool { get }
 }
 
 final class UserDefaultsSettingsStore: SettingsStore {
@@ -95,5 +96,9 @@ final class UserDefaultsSettingsStore: SettingsStore {
 
     var isArcadeEnabled: Bool {
         defaults.object(forKey: SettingsKey.arcade.rawValue) as? Bool ?? SettingsDefaults.arcadeEnabled
+    }
+
+    var isMicroPythonEnabled: Bool {
+        defaults.object(forKey: SettingsKey.microPython.rawValue) as? Bool ?? SettingsDefaults.microPythonEnabled
     }
 }

@@ -56,8 +56,9 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
         self.uploadViewModel = uploadViewModel
         self.settings = settings
         editors = enabledEditors()
-        // Also posted when the user returns from changing the switches in the Settings app
+        // didChangeNotification is not reliably posted for changes made in the Settings app, so also reload on returning to the app
         settingsObserver = notificationCenter.publisher(for: UserDefaults.didChangeNotification)
+            .merge(with: notificationCenter.publisher(for: UIApplication.willEnterForegroundNotification))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reloadEditors() }
     }
@@ -76,7 +77,9 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
             editors.append(EditorTileConfig(name: "MakeCode", iconName: "editors_makecode"))
             editors.append(EditorTileConfig(name: "Scan", iconName: "qr_code_scan_button", backgroundColor: Color.white, imageSize: 0.65))
         }
-        editors.append(EditorTileConfig(name: "Micropython", iconName: "editors_python"))
+        if settings.isMicroPythonEnabled {
+            editors.append(EditorTileConfig(name: "Micropython", iconName: "editors_python"))
+        }
         if settings.isArcadeEnabled {
             editors.append(EditorTileConfig(name: "Arcade", iconName: "editors_swift"))
         }

@@ -55,6 +55,10 @@ class ChartViewModel: ObservableObject, Identifiable {
     @Published private(set) var canRecord: Bool = false
     @Published var axisOptions: [DropDownOption<Bool?>] = []
     @Published var selectedAxis: DropDownOption<Bool?>?
+    private let allAxesOption = DropDownOption<Bool?>(name: String(localized: "All"), object: nil)
+    private var showsAllAxes: Bool {
+        selectedAxis == nil || selectedAxis?.id == allAxesOption.id
+    }
     var baseTime: Double?
     @Published var sliderPosition: Double = 0.0 {
         willSet {
@@ -114,8 +118,7 @@ class ChartViewModel: ObservableObject, Identifiable {
 
     var displayedChartData: [ChartDataPoint] {
         return flatChartData.filter {
-            selectedAxis == nil || selectedAxis!.name == "all"
-                || selectedAxis!.name == $0.series
+            showsAllAxes || selectedAxis!.name == $0.series
         }
     }
 
@@ -142,12 +145,12 @@ class ChartViewModel: ObservableObject, Identifiable {
     }
 
     var displayedAverage: Double? {
-        if selectedAxis == nil || selectedAxis!.name == "all" { return nil }  // only calculate if the displayed data has only one axis
+        if showsAllAxes { return nil }  // only calculate if the displayed data has only one axis
         return calculateAverageMetric(values: displayedYs)
     }
 
     var displayedCurrent: Double? {
-        if selectedAxis == nil || selectedAxis!.name == "all" { return nil }  // only calculate if the displayed data has only one axis
+        if showsAllAxes { return nil }  // only calculate if the displayed data has only one axis
 
         return findPointClosestToSlider()?.y
     }
@@ -281,9 +284,8 @@ class ChartViewModel: ObservableObject, Identifiable {
         }
 
         if axisOptions.count > 1 {
-            let allOption = DropDownOption<Bool?>(name: "all", object: nil)
-            axisOptions.append(allOption)
-            selectedAxis = allOption
+            axisOptions.append(allAxesOption)
+            selectedAxis = allAxesOption
         } else if axisOptions.count == 1 {
             selectedAxis = axisOptions[0]
         }
@@ -428,7 +430,7 @@ class ChartViewModel: ObservableObject, Identifiable {
     func setUnkownSensor() {
         let sensor = Sensor(
             calliopeService: CalliopeService.empty,
-            name: "Unkown Sensor",
+            name: String(localized: "Unknown Sensor"),
             numOfAxis: 0
         )
         let dropDownOption = DropDownOption<Sensor>(
