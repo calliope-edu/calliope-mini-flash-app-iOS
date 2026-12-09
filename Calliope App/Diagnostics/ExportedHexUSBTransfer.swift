@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct ExportedHexUSBTransfer: USBTransferStrategy {
 
@@ -21,7 +22,7 @@ struct ExportedHexUSBTransfer: USBTransferStrategy {
         do {
             contents = try Data(contentsOf: source, options: [.uncached])
         } catch {
-            LogNotify.log("USB Transfer: reading \(source.lastPathComponent) failed (\(error.localizedDescription))")
+            Logger.usb.error("USB Transfer: reading \(source.lastPathComponent, privacy: .public) failed (\(error.localizedDescription, privacy: .public))")
             completion(.failed)
             return
         }
@@ -29,13 +30,13 @@ struct ExportedHexUSBTransfer: USBTransferStrategy {
         picker.pickDestination(filename: name, contents: contents) { result in
             switch result {
             case nil:
-                LogNotify.log("USB Transfer: export picker cancelled by user")
+                Logger.usb.info("USB Transfer: export picker cancelled by user")
                 completion(.cancelledByUser)
             case .failure(let error):
-                LogNotify.log("USB Transfer: exporting the hex failed (\(error.localizedDescription))")
+                Logger.usb.error("USB Transfer: exporting the hex failed (\(error.localizedDescription, privacy: .public))")
                 completion(.failed)
             case .success(let url):
-                LogNotify.log("USB Transfer: exporter wrote \(contents.count) bytes to \(url.lastPathComponent) - DAPLink will program & reset")
+                Logger.usb.notice("USB Transfer: exporter wrote \(contents.count, privacy: .public) bytes to \(url.lastPathComponent, privacy: .public) - DAPLink will program & reset")
                 completion(.written)
                 PickedFileUSBTransfer.verifyFlashOutcome(destinationURL: url, expectedBytes: contents.count, onRejected: onRejected)
             }

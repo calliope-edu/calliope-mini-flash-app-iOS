@@ -7,6 +7,7 @@
 
 import Combine
 import Foundation
+import os
 
 final class FlashService {
 
@@ -25,15 +26,15 @@ final class FlashService {
 
     func flash(_ hex: Hex, events: @escaping (UploadEvent) -> Void) {
         guard let target = connection.currentCalliope else {
-            LogNotify.error("No calliope connected. Canceling upload.")
+            Logger.flash.error("No calliope connected. Canceling upload.")
             events(.failed(.notConnected))
             return
         }
 
         let fileHexTypes = hex.getHexTypes()
-        LogNotify.log("[FlashService] File hex types: \(fileHexTypes), compatible: \(target.compatibleHexTypes)")
+        Logger.flash.debug("[FlashService] File hex types: \(fileHexTypes, privacy: .public), compatible: \(target.compatibleHexTypes, privacy: .public)")
         guard target.compatibleHexTypes.contains(where: fileHexTypes.contains) else {
-            LogNotify.log("[FlashService] ERROR: Hex version mismatch!")
+            Logger.flash.error("[FlashService] ERROR: Hex version mismatch!")
             events(.failed(.incompatibleHex))
             return
         }

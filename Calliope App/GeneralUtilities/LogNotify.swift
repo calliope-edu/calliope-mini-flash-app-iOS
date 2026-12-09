@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 class LogNotify {
 
@@ -11,7 +12,7 @@ class LogNotify {
 
     // MARK: - In-memory log buffer
     //
-    // NSLog output is compiled out in Release, and a Shared iPad can only be
+    // Reading the system log needs a connected Mac, and a Shared iPad can only be
     // updated through TestFlight — so there is no Xcode console to read. To keep
     // field problems diagnosable, the most recent lines are also kept in a small
     // in-memory ring buffer that the app can share on request. Nothing is written
@@ -37,7 +38,8 @@ class LogNotify {
     public class func log(_ msg: @autoclosure () -> String, level: LEVEL = .INFO, fileName: String = #file, lineNumber: Int = #line) {
         let lastPathComponent = (fileName as NSString).lastPathComponent
         let filenameOnly = lastPathComponent.components(separatedBy: ".")[0]
-        let extendedMessage = "[\(level.rawValue.padding(toLength: 5, withPad: " ", startingAt: 0))] [\(filenameOnly):\(lineNumber)] \(msg())"
+        let consoleMessage = "[\(filenameOnly):\(lineNumber)] \(msg())"
+        let extendedMessage = "[\(level.rawValue.padding(toLength: 5, withPad: " ", startingAt: 0))] \(consoleMessage)"
 
         bufferLock.lock()
         let stamped = timestampFormatter.string(from: Date()) + " " + extendedMessage
@@ -47,9 +49,14 @@ class LogNotify {
         }
         bufferLock.unlock()
 
-        #if DEBUG
-        NSLog(extendedMessage)
-        #endif
+        switch level {
+        case .DEBUG:
+            Logger.app.debug("\(consoleMessage, privacy: .public)")
+        case .INFO:
+            Logger.app.info("\(consoleMessage, privacy: .public)")
+        case .ERROR:
+            Logger.app.error("\(consoleMessage, privacy: .public)")
+        }
     }
     
     public class func info(_ msg: String, fileName: String = #file, lineNumber: Int = #line) {

@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import os
 
 class DataLoggerViewModel: ObservableObject, Alertable {
 
@@ -37,7 +38,7 @@ class DataLoggerViewModel: ObservableObject, Alertable {
         do {
             documentsURL = try StorageDirectory.shared.documentsDirectory()
         } catch {
-            print("Error getting documents directory: \(error)")
+            Logger.data.error("Error getting documents directory: \(error, privacy: .public)")
             showAlert(for: .failure)
             return
         }
@@ -45,10 +46,10 @@ class DataLoggerViewModel: ObservableObject, Alertable {
 
         do {
             try csv.write(to: fileURL, atomically: true, encoding: String.Encoding.utf8)
-            LogNotify.log("File saved to: \(fileURL.path)")
+            Logger.data.info("File saved to: \(fileURL.path, privacy: .public)")
             showAlert(for: .success)
         } catch {
-            LogNotify.log("Error saving file: \(error)")
+            Logger.data.error("Error saving file: \(error, privacy: .public)")
             showAlert(for: .failure)
         }
     }

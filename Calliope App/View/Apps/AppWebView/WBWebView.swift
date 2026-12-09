@@ -22,6 +22,7 @@
 import Foundation
 import UIKit
 import WebKit
+import os
 
 class WBWebView: WKWebView, WKNavigationDelegate {
     let webBluetoothHandlerName = "bluetooth"
@@ -108,14 +109,14 @@ class WBWebView: WKWebView, WKNavigationDelegate {
             "WBPolyfill",
         ] {
             guard let filePath = Bundle(for: WBWebView.self).path(forResource: jsfilename, ofType: "js") else {
-                NSLog("Failed to find polyfill \(jsfilename)")
+                Logger.editor.error("Failed to find polyfill \(jsfilename, privacy: .public)")
                 return
             }
             var polyfillScriptContent: String
             do {
                 polyfillScriptContent = try NSString(contentsOfFile: filePath, encoding: String.Encoding.utf8.rawValue) as String
             } catch _ {
-                NSLog("Error loading polyfil")
+                Logger.editor.error("Error loading polyfil")
                 return
             }
             let userScript = WKUserScript(
@@ -176,7 +177,7 @@ class WBWebView: WKWebView, WKNavigationDelegate {
             "window.iOSNativeAPI.enableBluetooth()",
             completionHandler: { _, error in
                 if let error_ = error {
-                    NSLog("Error enabling bluetooth in view: \(error_)")
+                    Logger.editor.error("Error enabling bluetooth in view: \(error_, privacy: .public)")
                 }
             }
         )
@@ -190,7 +191,7 @@ class WBWebView: WKWebView, WKNavigationDelegate {
                     _,
                     error in
                     if let err = error {
-                        LogNotify.log("Error evaluating javascript: \(err)", level: LogNotify.LEVEL.ERROR)
+                        Logger.editor.error("Error evaluating javascript: \(err, privacy: .public)")
                     }
                 }
             )
