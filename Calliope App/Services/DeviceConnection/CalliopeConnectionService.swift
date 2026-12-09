@@ -26,6 +26,7 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
     private let restoreLastMatrixEnabled: Bool
     private var isStarted = false
     private var isInDfuMode = false
+    private(set) var isFlashing = false
     private var hasEverConnected = false
 
     private var connector: DeviceDiscovery {
@@ -237,6 +238,14 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
 
     func disconnectForReboot() {
         connector.disconnectForReboot()
+    }
+
+    func beginFlash() {
+        isFlashing = true
+    }
+
+    func endFlash() {
+        isFlashing = false
     }
 
     // MARK: - Private Helpers

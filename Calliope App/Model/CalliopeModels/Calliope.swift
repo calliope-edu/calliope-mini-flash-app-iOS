@@ -43,10 +43,6 @@ class Calliope: NSObject, DFUServiceDelegate, CBPeripheralDelegate {
         fatalError("Raw use of calliope not implemented")
     }
 
-    public func cancelUpload() -> Bool {
-        return false
-    }
-
     func notify(aboutState newState: DiscoveredDevice.CalliopeBLEDeviceState) {
     }
 }

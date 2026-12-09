@@ -2200,6 +2200,16 @@
         }
       }
     },
+    "Please wait until the current program has been transferred to the Calliope mini." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte warte, bis das aktuelle Programm auf den Calliope mini übertragen wurde."
+          }
+        }
+      }
+    },
     "Press \"Show Data\" on the Sensordata page to display the recorded data, or \"Import Data\" to open a MY_DATA.HTM file." : {
       "localizations" : {
         "de" : {
@@ -2971,6 +2981,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übertragung fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "Transfer in progress" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung läuft"
           }
         }
       }
