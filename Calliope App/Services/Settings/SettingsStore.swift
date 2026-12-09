@@ -7,9 +7,16 @@
 
 import Foundation
 
+/// The mini the app reconnects to on the next start.
+struct LastConnectedDevice: Equatable {
+    let uuid: UUID
+    let name: String
+}
+
 protocol SettingsStore: AnyObject {
     var restoresLastMatrix: Bool { get }
     var lastMatrix: String { get set }
+    var lastConnectedDevice: LastConnectedDevice? { get set }
     var defaultProgramV3Url: String { get }
     var defaultProgramV1AndV2Url: String { get }
     var makeCodeUrl: URL? { get }
@@ -26,6 +33,11 @@ protocol SettingsStore: AnyObject {
 }
 
 final class UserDefaultsSettingsStore: SettingsStore {
+    // Not a SettingsKey, so resetting the settings keeps the last connected mini.
+    private static let lastConnectedDeviceKey = "cc.calliope.latestDeviceKey"
+    private static let lastConnectedNameKey = "name"
+    private static let lastConnectedUUIDKey = "uuidString"
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -48,6 +60,31 @@ final class UserDefaultsSettingsStore: SettingsStore {
     var lastMatrix: String {
         get { defaults.string(forKey: SettingsKey.lastMatrix.rawValue) ?? "" }
         set { defaults.set(newValue, forKey: SettingsKey.lastMatrix.rawValue) }
+    }
+
+    var lastConnectedDevice: LastConnectedDevice? {
+        get {
+            guard let dict = defaults.dictionary(forKey: Self.lastConnectedDeviceKey),
+                  let name = dict[Self.lastConnectedNameKey] as? String,
+                  let uuidString = dict[Self.lastConnectedUUIDKey] as? String,
+                  let uuid = UUID(uuidString: uuidString)
+            else {
+                return nil
+            }
+            return LastConnectedDevice(uuid: uuid, name: name)
+        }
+        set {
+            guard let newValue else {
+                defaults.removeObject(forKey: Self.lastConnectedDeviceKey)
+                return
+            }
+            defaults.set(
+                [
+                    Self.lastConnectedNameKey: newValue.name,
+                    Self.lastConnectedUUIDKey: newValue.uuid.uuidString,
+                ],
+                forKey: Self.lastConnectedDeviceKey)
+        }
     }
 
     var defaultProgramV3Url: String {

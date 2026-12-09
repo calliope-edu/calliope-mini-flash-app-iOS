@@ -9,7 +9,7 @@ import CoreBluetooth
 import UIKit
 import os
 
-class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
+class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
     
     enum CalliopeDiscoveryState {
         case initialized  //no discovered calliopes, doing nothing
@@ -25,7 +25,6 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     
     private static let usbCalliopeName = "USB_CALLIOPE"
     
-    var updateQueue = DispatchQueue.main
     var updateBlock: () -> Void = {
     }
     var errorBlock: (Error) -> Void = { _ in
@@ -34,14 +33,14 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     var bluetoothStateChangedBlock: (CBManagerState) -> Void = { _ in
     }
 
-    var calliopeBuilder: (_ peripheral: CBPeripheral, _ name: String) -> DiscoveredBLEDevice
+    var calliopeBuilder: (_ peripheral: Peripheral, _ name: String) -> ConnectableBLEDevice
     
     private(set) var state: CalliopeDiscoveryState = .initialized {
         didSet {
             if state != oldValue {
                 Logger.ble.debug("Calliope mini discovery state: \(String(describing: self.state), privacy: .public)")
             }
-            updateQueue.async {
+            mainScheduler.async {
                 self.updateBlock()
             }
         }
@@ -59,17 +58,17 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     private(set) var connectingCalliope: DiscoveredDevice? {
         didSet {
             if let connectingCalliope = self.connectingCalliope {
-                if connectingCalliope is DiscoveredBLEDevice {
+                if connectingCalliope is ConnectableBLEDevice {
                     Logger.ble.info("Connect to Bluetooth Calliope mini")
-                    let connectingBLECalliope = connectingCalliope as! DiscoveredBLEDevice
+                    let connectingBLECalliope = connectingCalliope as! ConnectableBLEDevice
                     connectedCalliope = nil
-                    self.centralManager.connect(connectingBLECalliope.peripheral, options: nil)
+                    self.centralManager.connect(connectingBLECalliope.connectablePeripheral)
                     //manual timeout (system timeout is too long)
-                    bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + .seconds(BluetoothConstants.connectTimeout)) {
+                    bluetoothScheduler.after(Double(BluetoothConstants.connectTimeout)) {
                         if self.connectedCalliope == nil {
                             Logger.ble.error("disabling auto connect for \(connectingCalliope, privacy: .public)")
-                            self.centralManager.cancelPeripheralConnection(connectingBLECalliope.peripheral)
-                            self.updateQueue.async {
+                            self.centralManager.cancelPeripheralConnection(connectingBLECalliope.connectablePeripheral)
+                            self.mainScheduler.async {
                                 self.errorBlock(NSLocalizedString("Connection to Calliope mini timed out!", comment: ""))
                             }
                         }
@@ -92,12 +91,12 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         }
     }
     
-    private(set) var connectedCalliope: DiscoveredBLEDevice? {
+    private(set) var connectedCalliope: ConnectableBLEDevice? {
         didSet {
-            if let uuid = connectedCalliope?.peripheral.identifier,
+            if let uuid = connectedCalliope?.connectablePeripheral.identifier,
                let name = discoveredCalliopeUUIDNameMap[uuid]
             {
-                lastConnected = (uuid, name)
+                settings.lastConnectedDevice = LastConnectedDevice(uuid: uuid, name: name)
             }
             oldValue?.hasDisconnected()
             connectedCalliope?.hasConnected()
@@ -120,50 +119,30 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         }
     }
     
-    private let bluetoothQueue = DispatchQueue.global(qos: .userInitiated)
-    private lazy var centralManager: CBCentralManager = {
-        return CBCentralManager(delegate: nil, queue: bluetoothQueue)
-    }()
-    
-    private var lastConnected: (UUID, String)? {
-        get {
-            let defaults = UserDefaults.standard
-            guard let dict = defaults.dictionary(forKey: BluetoothConstants.lastConnectedKey),
-                  let name = dict[BluetoothConstants.lastConnectedNameKey] as? String,
-                  let uuidString = dict[BluetoothConstants.lastConnectedUUIDKey] as? String,
-                  let uuid = UUID(uuidString: uuidString)
-            else {
-                return nil
-            }
-            return (uuid, name)
-        }
-        set {
-            let defaults = UserDefaults.standard
-            guard let newUUIDString = newValue?.0.uuidString,
-                  let newName = newValue?.1
-            else {
-                defaults.removeObject(forKey: BluetoothConstants.lastConnectedKey)
-                return
-            }
-            defaults.setValue(
-                [
-                    BluetoothConstants.lastConnectedNameKey: newName,
-                    BluetoothConstants.lastConnectedUUIDKey: newUUIDString,
-                ],
-                forKey: BluetoothConstants.lastConnectedKey)
-        }
-    }
+    private let centralManager: BluetoothCentral
     
     private var retryCount = 0
     public var isInBackground = false
     weak var context: CalliopeDiscoveryContext?
+    private let settings: SettingsStore
+    private let mainScheduler: Scheduler
+    // Same global queue the real central calls its delegate on.
+    private let bluetoothScheduler: Scheduler
     
     init(
-        _ calliopeBuilder: @escaping (_ peripheral: CBPeripheral, _ name: String) -> DiscoveredBLEDevice,
-        context: CalliopeDiscoveryContext? = nil
+        _ calliopeBuilder: @escaping (_ peripheral: Peripheral, _ name: String) -> ConnectableBLEDevice,
+        context: CalliopeDiscoveryContext? = nil,
+        settings: SettingsStore,
+        centralManager: BluetoothCentral = CoreBluetoothCentral(queue: .global(qos: .userInitiated)),
+        mainScheduler: Scheduler = DispatchQueueScheduler(queue: .main),
+        bluetoothScheduler: Scheduler = DispatchQueueScheduler(queue: .global(qos: .userInitiated))
     ) {
         self.calliopeBuilder = calliopeBuilder
+        self.centralManager = centralManager
         self.context = context
+        self.settings = settings
+        self.mainScheduler = mainScheduler
+        self.bluetoothScheduler = bluetoothScheduler
         super.init()
         if centralManager.state == .poweredOn {
             attemptReconnect()
@@ -191,20 +170,20 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
            return
         }
         Logger.ble.info("attempt reconnect")
-        guard let (lastConnectedUUID, lastConnectedName) = self.lastConnected,
-              let lastCalliope = centralManager.retrievePeripherals(withIdentifiers: [lastConnectedUUID]).first
+        guard let lastConnected = settings.lastConnectedDevice,
+              let lastCalliope = centralManager.retrievePeripheral(withIdentifier: lastConnected.uuid)
         else {
             return
         }
         
         // TODO: Input values for the advertisement that make sense
-        let calliope = calliopeBuilder(lastCalliope, lastConnectedName)
+        let calliope = calliopeBuilder(lastCalliope, lastConnected.name)
         
-        self.discoveredCalliopes.updateValue(calliope, forKey: lastConnectedName)
-        self.discoveredCalliopeUUIDNameMap.updateValue(lastConnectedName, forKey: lastCalliope.identifier)
+        self.discoveredCalliopes.updateValue(calliope, forKey: lastConnected.name)
+        self.discoveredCalliopeUUIDNameMap.updateValue(lastConnected.name, forKey: lastCalliope.identifier)
         //auto-reconnect
         Logger.ble.info("reconnect to: \(calliope, privacy: .public)")
-        delay(time: 0) {
+        mainScheduler.after(0) {
             self.connectingCalliope = calliope
         }
     }
@@ -218,7 +197,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         //we disconnect manually here after switching off delegate, since we don´t want to wipe lastconnected setting
         centralManager.delegate = nil
         if let connectedCalliope = self.connectedCalliope {
-            self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
+            self.centralManager.cancelPeripheralConnection(connectedCalliope.connectablePeripheral)
         }
     }
     
@@ -229,7 +208,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         //alternatively, this is invoked after the state of the central mananger changed to poweredOn.
         if centralManager.state != .poweredOn {
             if context?.isUsbMode ?? false {
-                updateQueue.async {
+                mainScheduler.async {
                     self.errorBlock(NSLocalizedString("Activate Bluetooth!", comment: ""))
                 }
                 state = .discoveryWaitingForBluetooth
@@ -241,9 +220,9 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
                 discoveredCalliopes = [:]
             }
             discoveredCalliopeUUIDNameMap = [:]
-            centralManager.scanForPeripherals(withServices: nil, options: nil)
+            centralManager.scanForPeripherals()
             //stop the search after some time. The user can invoke it again later.
-            bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + BluetoothConstants.discoveryTimeout) {
+            bluetoothScheduler.after(BluetoothConstants.discoveryTimeout) {
                 self.stopCalliopeDiscovery()
             }
             redetermineState()
@@ -261,7 +240,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         Logger.ble.notice("Trying reconnection \(self.retryCount, privacy: .public)/\(BluetoothConstants.maxRetryCount, privacy: .public)")
         self.connectToCalliope(targetCalliope)
         
-        bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + .seconds(BluetoothConstants.retryDelay)) {
+        bluetoothScheduler.after(Double(BluetoothConstants.retryDelay)) {
             self.retryCalliopeDiscovery(targetCalliope)
         }
     }
@@ -273,10 +252,10 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         redetermineState()
     }
     
-    // The central manager calls its delegate on bluetoothQueue, but the discovery state
+    // The central manager calls its delegate on a background queue, but the discovery state
     // is also changed from the UI. So every delegate method changes it on main only.
-    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
-        DispatchQueue.main.async {
+    func central(didDiscover peripheral: Peripheral, advertisementData: [String: Any]) {
+        mainScheduler.async {
             if let connectable = advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber,
                connectable.boolValue == true,
                let localName = advertisementData[CBAdvertisementDataLocalNameKey],
@@ -303,17 +282,17 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         //when we first connect, we stop searching further
         stopCalliopeDiscovery()
         //do not connect twice
-        guard calliope != connectedCalliope else {
+        guard calliope != connectedCalliope as DiscoveredDevice? else {
             return
         }
         //reset last connected, we attempt to connect to a new callipoe now
-        lastConnected = nil
+        settings.lastConnectedDevice = nil
         connectingCalliope = calliope
     }
     
     func disconnectFromCalliope() {
         if let connectedCalliope = self.connectedCalliope {
-            self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
+            self.centralManager.cancelPeripheralConnection(connectedCalliope.connectablePeripheral)
         }
         if connectedUSBCalliope != nil {
             discoveredCalliopes.removeValue(forKey: CalliopeDiscovery.usbCalliopeName)
@@ -326,7 +305,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     func disconnectForReboot() {
         if let connectedCalliope = self.connectedCalliope {
             Logger.flash.info("[PartialFlash] Disconnecting for reboot - will auto-reconnect")
-            self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
+            self.centralManager.cancelPeripheralConnection(connectedCalliope.connectablePeripheral)
             // Don't clear connectedCalliope - let didDisconnectPeripheral handle reconnection
         }
     }
@@ -349,15 +328,15 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         connectToCalliope(discoveredCalliope)
     }
 
-    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        DispatchQueue.main.async {
+    func central(didConnect peripheral: Peripheral) {
+        mainScheduler.async {
             guard let name = self.discoveredCalliopeUUIDNameMap[peripheral.identifier],
                   let calliope = self.discoveredCalliopes[name]
             else {
                 self.errorBlock(NSLocalizedString("Could not find connected Calliope mini in discovered Calliope minis", comment: ""))
                 return
             }
-            self.connectedCalliope = calliope as? DiscoveredBLEDevice
+            self.connectedCalliope = calliope as? ConnectableBLEDevice
         }
     }
     
@@ -376,42 +355,42 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         disconnectNotificationCallbacks.removeValue(forKey: id)
     }
 
-    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        DispatchQueue.main.async {
+    func central(didDisconnect peripheral: Peripheral, error: Error?) {
+        mainScheduler.async {
             Logger.ble.notice("disconnected from \(peripheral.name ?? "unknown device", privacy: .public), with error: \(error?.localizedDescription ?? "none", privacy: .public)")
             // If Usage Ready Calliope is rebooting, automatically reconnect to the calliope
             if let connectedCalliope = self.connectedCalliope, connectedCalliope.shouldReconnectAfterReboot() {
                 connectedCalliope.rebootingCalliope = connectedCalliope.usageReadyCalliope
                 self.connectedCalliope = nil
                 // Reconnect to Calliope after waiting for it having rebooted
-                self.bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + BluetoothConstants.restartDuration) {
+                self.bluetoothScheduler.after(BluetoothConstants.restartDuration) {
                     self.connectToCalliope(connectedCalliope)
                 }
                 return
             } else if let connectedCalliope = self.connectedCalliope, !self.isInBackground {
                 self.connectedCalliope = nil
                 self.connectingCalliope = nil
-                self.lastConnected = nil
+                self.settings.lastConnectedDevice = nil
                 self.retryCalliopeDiscovery(connectedCalliope)
                 return
             }
             self.connectedCalliope = nil
             self.connectingCalliope = nil
-            self.lastConnected = nil
+            self.settings.lastConnectedDevice = nil
 
             self.disconnectNotificationCallbacks.values.forEach{$0(peripheral.identifier.uuidString)}
         }
     }
 
-    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        DispatchQueue.main.async {
+    func central(didFailToConnect peripheral: Peripheral, error: Error?) {
+        mainScheduler.async {
             if let error = error {
                 // Bei CBError 14 (Peer removed pairing information):
                 // Das passiert oft nach Verwendung einer anderen App (z.B. Blocks mit UART)
                 // Lösche lastConnected, damit nicht erneut automatisch verbunden wird
                 if (error as? CBError)?.errorCode == 14 {
                     Logger.ble.info("CBError 14: Clearing lastConnected to prevent auto-reconnect loop")
-                    self.lastConnected = nil
+                    self.settings.lastConnectedDevice = nil
 
                     // Entferne das Gerät aus den entdeckten Geräten
                     if let name = self.discoveredCalliopeUUIDNameMap[peripheral.identifier] {
@@ -428,17 +407,15 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
 
     // MARK: state of =the bluetooth manager
 
-    func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        // Read now, the manager's state may have changed again once main runs this.
-        let bluetoothState = central.state
-        DispatchQueue.main.async {
+    func centralDidUpdateState(_ bluetoothState: CBManagerState) {
+        mainScheduler.async {
             // Notify about Bluetooth state change
             self.bluetoothStateChangedBlock(bluetoothState)
 
             switch bluetoothState {
             case .poweredOn:
                 self.startCalliopeDiscovery()
-                if self.lastConnected != nil {
+                if self.settings.lastConnectedDevice != nil {
                     self.attemptReconnect()
                 }
             case .unknown, .resetting, .unsupported, .unauthorized, .poweredOff:
@@ -467,7 +444,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     private var currentRetries = 0
 
     private func dispatchUSBCalliopePolling(_ delay: Bool = false) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + POLLING_RATE_IN_SEC + (backoff ? DELAY : 0)) {
+        mainScheduler.after(POLLING_RATE_IN_SEC + (backoff ? DELAY : 0)) {
             self.backoff = delay
             guard let connectedUSBCalliope = self.connectedUSBCalliope, let usbCalliope = connectedUSBCalliope.usageReadyCalliope as? USBCalliope?, let usbCalliope = usbCalliope else {
                 return
