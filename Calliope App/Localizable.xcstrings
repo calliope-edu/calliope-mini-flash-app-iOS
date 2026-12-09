@@ -2581,17 +2581,6 @@
         }
       }
     },
-    "Share log" : {
-      "comment" : "Action to share the in-app log",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log teilen"
-          }
-        }
-      }
-    },
     "Show Data" : {
       "localizations" : {
         "de" : {
