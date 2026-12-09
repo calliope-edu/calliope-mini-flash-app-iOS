@@ -162,6 +162,11 @@ struct HexFile: Hex, Equatable {
             partitiones.sort { p1, p2 in
                 p1.0 < p2.0
             }
+            
+            guard !partitiones.isEmpty else {
+                Logger.hex.error("No partitions extracted for the V3 binary of this hex file.")
+                return Data()
+            }
 
             var paddedApplication = Data()
             for idx in 0..<(partitiones.count - 1) {
