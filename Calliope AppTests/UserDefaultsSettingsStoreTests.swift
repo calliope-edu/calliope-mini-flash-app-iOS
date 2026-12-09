@@ -76,6 +76,43 @@ final class UserDefaultsSettingsStoreTests: XCTestCase {
         XCTAssertEqual(UserDefaultsSettingsStore(defaults: defaults).lastMatrix, "zuzaz")
     }
 
+    func testLastConnectedDeviceIsNilWhenNothingWasStored() {
+        XCTAssertNil(store.lastConnectedDevice)
+    }
+
+    func testLastConnectedDeviceIsKeptAcrossStores() {
+        let device = LastConnectedDevice(uuid: UUID(), name: "zuzaz")
+
+        store.lastConnectedDevice = device
+
+        XCTAssertEqual(UserDefaultsSettingsStore(defaults: defaults).lastConnectedDevice, device)
+    }
+
+    func testClearingTheLastConnectedDeviceRemovesIt() {
+        store.lastConnectedDevice = LastConnectedDevice(uuid: UUID(), name: "zuzaz")
+
+        store.lastConnectedDevice = nil
+
+        XCTAssertNil(defaults.object(forKey: "cc.calliope.latestDeviceKey"))
+    }
+
+    func testLastConnectedDeviceReadsWhatEarlierVersionsStored() {
+        let uuid = UUID()
+        defaults.set(["name": "zuzaz", "uuidString": uuid.uuidString], forKey: "cc.calliope.latestDeviceKey")
+
+        XCTAssertEqual(store.lastConnectedDevice, LastConnectedDevice(uuid: uuid, name: "zuzaz"))
+    }
+
+    func testResettingTheSettingsKeepsTheLastConnectedDevice() {
+        let device = LastConnectedDevice(uuid: UUID(), name: "zuzaz")
+        store.lastConnectedDevice = device
+        defaults.set(true, forKey: SettingsKey.resetSettings.rawValue)
+
+        store.prepareForLaunch(appVersion: nil)
+
+        XCTAssertEqual(store.lastConnectedDevice, device)
+    }
+
     func testDefaultProgramUrlsReflectThePreferences() {
         defaults.set("https://example.com/v3.hex", forKey: SettingsKey.defaultProgramV3Url.rawValue)
         defaults.set("https://example.com/v1.hex", forKey: SettingsKey.defaultProgramV1AndV2Url.rawValue)

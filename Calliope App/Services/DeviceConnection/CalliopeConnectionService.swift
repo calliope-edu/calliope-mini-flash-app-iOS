@@ -39,14 +39,14 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
         usbPolicy: USBTransferPolicy,
         usbDestinationPicker: USBDestinationPicker,
         settings: SettingsStore,
-        makeDiscovery: @escaping DeviceDiscovery.Factory = { CalliopeDiscovery($0, context: $1) }
+        makeDiscovery: @escaping DeviceDiscovery.Factory = { CalliopeDiscovery($0, context: $1, settings: $2) }
     ) {
         self.usbPolicy = usbPolicy
         self.usbDestinationPicker = usbDestinationPicker
         self.settings = settings
         restoreLastMatrixEnabled = settings.restoresLastMatrix
         self.makeDiscovery = makeDiscovery
-        connector = makeDiscovery(Self.buildBLEDevice, nil)
+        connector = makeDiscovery(Self.buildBLEDevice, nil, settings)
         connector.context = self
         forwardDisconnects(of: connector)
     }
@@ -129,7 +129,7 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
             return
         }
         isStarted = true
-        connector = makeDiscovery(Self.buildBLEDevice, self)
+        connector = makeDiscovery(Self.buildBLEDevice, self, settings)
     }
 
     func enterForeground() {

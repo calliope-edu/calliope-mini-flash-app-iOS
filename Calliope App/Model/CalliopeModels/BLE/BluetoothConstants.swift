@@ -36,8 +36,5 @@ struct BluetoothConstants {
     // NEU: Zeit zwischen DFU Reconnect-Versuchen
     static let dfuReconnectInterval = 3.0
 
-    static let lastConnectedKey = "cc.calliope.latestDeviceKey"
-    static let lastConnectedNameKey = "name"
-    static let lastConnectedUUIDKey = "uuidString"
     static let deviceNames = ["calliope", "micro:bit"]
 }

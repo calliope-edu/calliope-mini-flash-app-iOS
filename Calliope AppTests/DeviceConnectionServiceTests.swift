@@ -280,7 +280,7 @@ final class DeviceConnectionServiceTests: XCTestCase {
         discoveries = []
         picker = FakeUSBDestinationPicker()
         self.settings = settings
-        service = CalliopeConnectionService(usbPolicy: usbPolicy, usbDestinationPicker: picker, settings: settings, makeDiscovery: { [unowned self] _, context in
+        service = CalliopeConnectionService(usbPolicy: usbPolicy, usbDestinationPicker: picker, settings: settings, makeDiscovery: { [unowned self] _, context, _ in
             let discovery = FakeDiscovery(context: context)
             discoveries.append(discovery)
             return discovery

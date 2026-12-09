@@ -97,7 +97,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             if let uuid = connectedCalliope?.peripheral.identifier,
                let name = discoveredCalliopeUUIDNameMap[uuid]
             {
-                lastConnected = (uuid, name)
+                settings.lastConnectedDevice = LastConnectedDevice(uuid: uuid, name: name)
             }
             oldValue?.hasDisconnected()
             connectedCalliope?.hasConnected()
@@ -125,45 +125,19 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         return CBCentralManager(delegate: nil, queue: bluetoothQueue)
     }()
     
-    private var lastConnected: (UUID, String)? {
-        get {
-            let defaults = UserDefaults.standard
-            guard let dict = defaults.dictionary(forKey: BluetoothConstants.lastConnectedKey),
-                  let name = dict[BluetoothConstants.lastConnectedNameKey] as? String,
-                  let uuidString = dict[BluetoothConstants.lastConnectedUUIDKey] as? String,
-                  let uuid = UUID(uuidString: uuidString)
-            else {
-                return nil
-            }
-            return (uuid, name)
-        }
-        set {
-            let defaults = UserDefaults.standard
-            guard let newUUIDString = newValue?.0.uuidString,
-                  let newName = newValue?.1
-            else {
-                defaults.removeObject(forKey: BluetoothConstants.lastConnectedKey)
-                return
-            }
-            defaults.setValue(
-                [
-                    BluetoothConstants.lastConnectedNameKey: newName,
-                    BluetoothConstants.lastConnectedUUIDKey: newUUIDString,
-                ],
-                forKey: BluetoothConstants.lastConnectedKey)
-        }
-    }
-    
     private var retryCount = 0
     public var isInBackground = false
     weak var context: CalliopeDiscoveryContext?
+    private let settings: SettingsStore
     
     init(
         _ calliopeBuilder: @escaping (_ peripheral: CBPeripheral, _ name: String) -> DiscoveredBLEDevice,
-        context: CalliopeDiscoveryContext? = nil
+        context: CalliopeDiscoveryContext? = nil,
+        settings: SettingsStore
     ) {
         self.calliopeBuilder = calliopeBuilder
         self.context = context
+        self.settings = settings
         super.init()
         if centralManager.state == .poweredOn {
             attemptReconnect()
@@ -191,17 +165,17 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
            return
         }
         Logger.ble.info("attempt reconnect")
-        guard let (lastConnectedUUID, lastConnectedName) = self.lastConnected,
-              let lastCalliope = centralManager.retrievePeripherals(withIdentifiers: [lastConnectedUUID]).first
+        guard let lastConnected = settings.lastConnectedDevice,
+              let lastCalliope = centralManager.retrievePeripherals(withIdentifiers: [lastConnected.uuid]).first
         else {
             return
         }
         
         // TODO: Input values for the advertisement that make sense
-        let calliope = calliopeBuilder(lastCalliope, lastConnectedName)
+        let calliope = calliopeBuilder(lastCalliope, lastConnected.name)
         
-        self.discoveredCalliopes.updateValue(calliope, forKey: lastConnectedName)
-        self.discoveredCalliopeUUIDNameMap.updateValue(lastConnectedName, forKey: lastCalliope.identifier)
+        self.discoveredCalliopes.updateValue(calliope, forKey: lastConnected.name)
+        self.discoveredCalliopeUUIDNameMap.updateValue(lastConnected.name, forKey: lastCalliope.identifier)
         //auto-reconnect
         Logger.ble.info("reconnect to: \(calliope, privacy: .public)")
         delay(time: 0) {
@@ -307,7 +281,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             return
         }
         //reset last connected, we attempt to connect to a new callipoe now
-        lastConnected = nil
+        settings.lastConnectedDevice = nil
         connectingCalliope = calliope
     }
     
@@ -391,13 +365,13 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             } else if let connectedCalliope = self.connectedCalliope, !self.isInBackground {
                 self.connectedCalliope = nil
                 self.connectingCalliope = nil
-                self.lastConnected = nil
+                self.settings.lastConnectedDevice = nil
                 self.retryCalliopeDiscovery(connectedCalliope)
                 return
             }
             self.connectedCalliope = nil
             self.connectingCalliope = nil
-            self.lastConnected = nil
+            self.settings.lastConnectedDevice = nil
 
             self.disconnectNotificationCallbacks.values.forEach{$0(peripheral.identifier.uuidString)}
         }
@@ -411,7 +385,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
                 // Lösche lastConnected, damit nicht erneut automatisch verbunden wird
                 if (error as? CBError)?.errorCode == 14 {
                     Logger.ble.info("CBError 14: Clearing lastConnected to prevent auto-reconnect loop")
-                    self.lastConnected = nil
+                    self.settings.lastConnectedDevice = nil
 
                     // Entferne das Gerät aus den entdeckten Geräten
                     if let name = self.discoveredCalliopeUUIDNameMap[peripheral.identifier] {
@@ -438,7 +412,7 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
             switch bluetoothState {
             case .poweredOn:
                 self.startCalliopeDiscovery()
-                if self.lastConnected != nil {
+                if self.settings.lastConnectedDevice != nil {
                     self.attemptReconnect()
                 }
             case .unknown, .resetting, .unsupported, .unauthorized, .poweredOff:

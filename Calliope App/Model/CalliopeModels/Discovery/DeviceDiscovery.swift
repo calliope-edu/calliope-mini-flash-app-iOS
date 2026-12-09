@@ -11,7 +11,8 @@ import Foundation
 protocol DeviceDiscovery: AnyObject {
     typealias Factory = (
         _ calliopeBuilder: @escaping (_ peripheral: CBPeripheral, _ name: String) -> DiscoveredBLEDevice,
-        _ context: CalliopeDiscoveryContext?
+        _ context: CalliopeDiscoveryContext?,
+        _ settings: SettingsStore
     ) -> DeviceDiscovery
 
     var state: CalliopeDiscovery.CalliopeDiscoveryState { get }
