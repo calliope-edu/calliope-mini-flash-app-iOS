@@ -6,7 +6,11 @@ extension String: LocalizedError {
 }
 
 extension String {
-	subscript (i: Int) -> Character {
+	subscript (i: Int) -> Character? {
+
+		guard !isEmpty else {
+			return nil
+		}
 
 		// wraps out of bounds indices
 		let j = i % self.count
@@ -29,7 +33,7 @@ extension String {
 		let lb = r.lowerBound
 		let ub = r.upperBound
 
-		guard lb != ub else { return String(self[lb]) }
+		guard lb != ub else { return self[lb].map(String.init) ?? "" }
 
 		return String(self[self.index(self.startIndex, offsetBy: lb)..<self.index(self.startIndex, offsetBy: ub)])
 	}

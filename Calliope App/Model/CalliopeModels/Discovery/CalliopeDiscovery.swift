@@ -273,22 +273,26 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
         redetermineState()
     }
     
+    // The central manager calls its delegate on bluetoothQueue, but the discovery state
+    // is also changed from the UI. So every delegate method changes it on main only.
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
-        if let connectable = advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber,
-           connectable.boolValue == true,
-           let localName = advertisementData[CBAdvertisementDataLocalNameKey],
-           let lowerName = (localName as? String)?.lowercased(),
-           BluetoothConstants.deviceNames.map({ lowerName.contains($0) }).contains(true),
-           let friendlyName = Matrix.full2Friendly(fullName: lowerName)
-        {
-            //FIXME: hard-coded name for testing
-            //let friendlyName = Optional("gepeg") {
-            //never create a calliope twice, since this would clear its state
-            if discoveredCalliopes[friendlyName] == nil {
-                //we found a calliope device (or one that pretends to be a calliope at least)
-                let calliope = calliopeBuilder(peripheral, friendlyName)
-                discoveredCalliopes.updateValue(calliope, forKey: friendlyName)
-                discoveredCalliopeUUIDNameMap.updateValue(friendlyName, forKey: peripheral.identifier)
+        DispatchQueue.main.async {
+            if let connectable = advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber,
+               connectable.boolValue == true,
+               let localName = advertisementData[CBAdvertisementDataLocalNameKey],
+               let lowerName = (localName as? String)?.lowercased(),
+               BluetoothConstants.deviceNames.map({ lowerName.contains($0) }).contains(true),
+               let friendlyName = Matrix.full2Friendly(fullName: lowerName)
+            {
+                //FIXME: hard-coded name for testing
+                //let friendlyName = Optional("gepeg") {
+                //never create a calliope twice, since this would clear its state
+                if self.discoveredCalliopes[friendlyName] == nil {
+                    //we found a calliope device (or one that pretends to be a calliope at least)
+                    let calliope = self.calliopeBuilder(peripheral, friendlyName)
+                    self.discoveredCalliopes.updateValue(calliope, forKey: friendlyName)
+                    self.discoveredCalliopeUUIDNameMap.updateValue(friendlyName, forKey: peripheral.identifier)
+                }
             }
         }
     }
@@ -346,15 +350,15 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        guard let name = discoveredCalliopeUUIDNameMap[peripheral.identifier],
-              let calliope = discoveredCalliopes[name]
-        else {
-            updateQueue.async {
+        DispatchQueue.main.async {
+            guard let name = self.discoveredCalliopeUUIDNameMap[peripheral.identifier],
+                  let calliope = self.discoveredCalliopes[name]
+            else {
                 self.errorBlock(NSLocalizedString("Could not find connected Calliope mini in discovered Calliope minis", comment: ""))
+                return
             }
-            return
+            self.connectedCalliope = calliope as? DiscoveredBLEDevice
         }
-        connectedCalliope = calliope as? DiscoveredBLEDevice
     }
     
     var disconnectNotificationCallbacks = [Int: (String) -> Void]()
@@ -373,79 +377,83 @@ class CalliopeDiscovery: NSObject, CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        Logger.ble.notice("disconnected from \(peripheral.name ?? "unknown device", privacy: .public), with error: \(error?.localizedDescription ?? "none", privacy: .public)")
-        // If Usage Ready Calliope is rebooting, automatically reconnect to the calliope
-        if let connectedCalliope = connectedCalliope, connectedCalliope.shouldReconnectAfterReboot() {
-            connectedCalliope.rebootingCalliope = connectedCalliope.usageReadyCalliope
-            self.connectedCalliope = nil
-            // Reconnect to Calliope after waiting for it having rebooted
-            bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + BluetoothConstants.restartDuration) {
-                self.connectToCalliope(connectedCalliope)
+        DispatchQueue.main.async {
+            Logger.ble.notice("disconnected from \(peripheral.name ?? "unknown device", privacy: .public), with error: \(error?.localizedDescription ?? "none", privacy: .public)")
+            // If Usage Ready Calliope is rebooting, automatically reconnect to the calliope
+            if let connectedCalliope = self.connectedCalliope, connectedCalliope.shouldReconnectAfterReboot() {
+                connectedCalliope.rebootingCalliope = connectedCalliope.usageReadyCalliope
+                self.connectedCalliope = nil
+                // Reconnect to Calliope after waiting for it having rebooted
+                self.bluetoothQueue.asyncAfter(deadline: DispatchTime.now() + BluetoothConstants.restartDuration) {
+                    self.connectToCalliope(connectedCalliope)
+                }
+                return
+            } else if let connectedCalliope = self.connectedCalliope, !self.isInBackground {
+                self.connectedCalliope = nil
+                self.connectingCalliope = nil
+                self.lastConnected = nil
+                self.retryCalliopeDiscovery(connectedCalliope)
+                return
             }
-            return
-        } else if let connectedCalliope = connectedCalliope, !isInBackground {
             self.connectedCalliope = nil
-            connectingCalliope = nil
-            lastConnected = nil
-            self.retryCalliopeDiscovery(connectedCalliope)
-            return
+            self.connectingCalliope = nil
+            self.lastConnected = nil
+
+            self.disconnectNotificationCallbacks.values.forEach{$0(peripheral.identifier.uuidString)}
         }
-        connectedCalliope = nil
-        connectingCalliope = nil
-        lastConnected = nil
-        
-        self.disconnectNotificationCallbacks.values.forEach{$0(peripheral.identifier.uuidString)}
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        if let error = error {
-            // Bei CBError 14 (Peer removed pairing information):
-            // Das passiert oft nach Verwendung einer anderen App (z.B. Blocks mit UART)
-            // Lösche lastConnected, damit nicht erneut automatisch verbunden wird
-            if (error as? CBError)?.errorCode == 14 {
-                Logger.ble.info("CBError 14: Clearing lastConnected to prevent auto-reconnect loop")
-                lastConnected = nil
-                
-                // Entferne das Gerät aus den entdeckten Geräten
-                if let name = discoveredCalliopeUUIDNameMap[peripheral.identifier] {
-                    discoveredCalliopes.removeValue(forKey: name)
-                    discoveredCalliopeUUIDNameMap.removeValue(forKey: peripheral.identifier)
+        DispatchQueue.main.async {
+            if let error = error {
+                // Bei CBError 14 (Peer removed pairing information):
+                // Das passiert oft nach Verwendung einer anderen App (z.B. Blocks mit UART)
+                // Lösche lastConnected, damit nicht erneut automatisch verbunden wird
+                if (error as? CBError)?.errorCode == 14 {
+                    Logger.ble.info("CBError 14: Clearing lastConnected to prevent auto-reconnect loop")
+                    self.lastConnected = nil
+
+                    // Entferne das Gerät aus den entdeckten Geräten
+                    if let name = self.discoveredCalliopeUUIDNameMap[peripheral.identifier] {
+                        self.discoveredCalliopes.removeValue(forKey: name)
+                        self.discoveredCalliopeUUIDNameMap.removeValue(forKey: peripheral.identifier)
+                    }
                 }
-            }
-            
-            updateQueue.async {
+
                 self.errorBlock(error)
             }
+            self.connectingCalliope = nil
         }
-        connectingCalliope = nil
     }
 
     // MARK: state of =the bluetooth manager
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        // Notify about Bluetooth state change
-        updateQueue.async {
-            self.bluetoothStateChangedBlock(central.state)
-        }
+        // Read now, the manager's state may have changed again once main runs this.
+        let bluetoothState = central.state
+        DispatchQueue.main.async {
+            // Notify about Bluetooth state change
+            self.bluetoothStateChangedBlock(bluetoothState)
 
-        switch central.state {
-        case .poweredOn:
-            startCalliopeDiscovery()
-            if lastConnected != nil {
-                self.attemptReconnect()
+            switch bluetoothState {
+            case .poweredOn:
+                self.startCalliopeDiscovery()
+                if self.lastConnected != nil {
+                    self.attemptReconnect()
+                }
+            case .unknown, .resetting, .unsupported, .unauthorized, .poweredOff:
+                if self.state == .usbConnected || self.state == .usbConnecting {
+                    return
+                }
+                //bluetooth is in a state where we cannot do anything
+                self.connectingCalliope = nil
+                self.connectedCalliope = nil
+                self.discoveredCalliopes = [:]
+                self.discoveredCalliopeUUIDNameMap = [:]
+                self.state = .initialized
+            @unknown default:
+                break
             }
-        case .unknown, .resetting, .unsupported, .unauthorized, .poweredOff:
-            if state == .usbConnected || state == .usbConnecting {
-                return
-            }
-            //bluetooth is in a state where we cannot do anything
-            connectingCalliope = nil
-            connectedCalliope = nil
-            discoveredCalliopes = [:]
-            discoveredCalliopeUUIDNameMap = [:]
-            state = .initialized
-        @unknown default:
-            break
         }
     }
 

@@ -92,6 +92,10 @@ struct HexParser {
 
         while let line = reader.nextLine() {
 
+            guard !line.isEmpty else {
+                continue
+            }
+
             // https://en.wikipedia.org/wiki/Intel_HEX
             // frame setup
             // idx      [0, 1-2,            3-6,        7-8,    9 - (end-2), (end-2) - end]
