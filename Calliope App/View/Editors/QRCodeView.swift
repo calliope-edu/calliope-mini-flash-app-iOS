@@ -19,6 +19,7 @@ struct QRCodeView: View {
 
         ZStack {
             CameraPreview(session: camera.session, qrFrame: $camera.qrFrame)
+                .ignoresSafeArea(.container, edges: .bottom)
                 .onAppear {
                     camera.start()
                 }

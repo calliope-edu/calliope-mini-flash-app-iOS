@@ -21,6 +21,7 @@ struct NewsDetailWebView: View {
 
     var body: some View {
         WebView(url: url, navigationDelegate: navigationDelegate)
+            .ignoresSafeArea(.container, edges: .bottom)
     }
 
 }
