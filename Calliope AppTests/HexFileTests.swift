@@ -35,6 +35,17 @@ final class HexFileTests: XCTestCase {
         XCTAssertEqual(file.calliopeV3Bin, Data())
     }
 
+    func testV3BinSkipsBlankLines() throws {
+        let file = try makeHexFile([
+            "",
+            record(type: 0x04, address: 0x0000, data: [0x00, 0x01]),
+            record(type: 0x00, address: 0xC000, data: [0x01, 0x02]),
+            record(type: 0x01, address: 0x0000, data: []),
+        ])
+
+        XCTAssertEqual(file.calliopeV3Bin, Data([0x01, 0x02]))
+    }
+
     // MARK: - Helpers
 
     private func makeHexFile(_ records: [String]) throws -> HexFile {
