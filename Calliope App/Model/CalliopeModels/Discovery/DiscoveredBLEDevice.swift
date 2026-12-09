@@ -9,7 +9,13 @@ import CoreBluetooth
 import UIKit
 import os
 
-class DiscoveredBLEDevice: DiscoveredDevice {
+/// What the discovery needs from a Bluetooth device, so tests can use devices without a CBPeripheral.
+protocol ConnectableBLEDevice: DiscoveredDevice {
+    var connectablePeripheral: Peripheral { get }
+    func shouldReconnectAfterReboot() -> Bool
+}
+
+class DiscoveredBLEDevice: DiscoveredDevice, ConnectableBLEDevice {
 
     public static let usageReadyNotificationName = NSNotification.Name("calliope_is_usage_ready")
     public static let disconnectedNotificationName = NSNotification.Name("calliope_connection_lost")
@@ -30,6 +36,10 @@ class DiscoveredBLEDevice: DiscoveredDevice {
         super.init(name: name)
         peripheral.delegate = self
         
+    }
+
+    var connectablePeripheral: Peripheral {
+        peripheral
     }
 
     public func shouldReconnectAfterReboot() -> Bool {

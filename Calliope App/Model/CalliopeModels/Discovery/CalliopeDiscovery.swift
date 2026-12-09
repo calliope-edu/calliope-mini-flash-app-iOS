@@ -33,7 +33,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
     var bluetoothStateChangedBlock: (CBManagerState) -> Void = { _ in
     }
 
-    var calliopeBuilder: (_ peripheral: Peripheral, _ name: String) -> DiscoveredBLEDevice
+    var calliopeBuilder: (_ peripheral: Peripheral, _ name: String) -> ConnectableBLEDevice
     
     private(set) var state: CalliopeDiscoveryState = .initialized {
         didSet {
@@ -58,16 +58,16 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
     private(set) var connectingCalliope: DiscoveredDevice? {
         didSet {
             if let connectingCalliope = self.connectingCalliope {
-                if connectingCalliope is DiscoveredBLEDevice {
+                if connectingCalliope is ConnectableBLEDevice {
                     Logger.ble.info("Connect to Bluetooth Calliope mini")
-                    let connectingBLECalliope = connectingCalliope as! DiscoveredBLEDevice
+                    let connectingBLECalliope = connectingCalliope as! ConnectableBLEDevice
                     connectedCalliope = nil
-                    self.centralManager.connect(connectingBLECalliope.peripheral)
+                    self.centralManager.connect(connectingBLECalliope.connectablePeripheral)
                     //manual timeout (system timeout is too long)
                     bluetoothScheduler.after(Double(BluetoothConstants.connectTimeout)) {
                         if self.connectedCalliope == nil {
                             Logger.ble.error("disabling auto connect for \(connectingCalliope, privacy: .public)")
-                            self.centralManager.cancelPeripheralConnection(connectingBLECalliope.peripheral)
+                            self.centralManager.cancelPeripheralConnection(connectingBLECalliope.connectablePeripheral)
                             self.mainScheduler.async {
                                 self.errorBlock(NSLocalizedString("Connection to Calliope mini timed out!", comment: ""))
                             }
@@ -91,9 +91,9 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
         }
     }
     
-    private(set) var connectedCalliope: DiscoveredBLEDevice? {
+    private(set) var connectedCalliope: ConnectableBLEDevice? {
         didSet {
-            if let uuid = connectedCalliope?.peripheral.identifier,
+            if let uuid = connectedCalliope?.connectablePeripheral.identifier,
                let name = discoveredCalliopeUUIDNameMap[uuid]
             {
                 settings.lastConnectedDevice = LastConnectedDevice(uuid: uuid, name: name)
@@ -130,7 +130,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
     private let bluetoothScheduler: Scheduler
     
     init(
-        _ calliopeBuilder: @escaping (_ peripheral: Peripheral, _ name: String) -> DiscoveredBLEDevice,
+        _ calliopeBuilder: @escaping (_ peripheral: Peripheral, _ name: String) -> ConnectableBLEDevice,
         context: CalliopeDiscoveryContext? = nil,
         settings: SettingsStore,
         centralManager: BluetoothCentral = CoreBluetoothCentral(queue: .global(qos: .userInitiated)),
@@ -197,7 +197,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
         //we disconnect manually here after switching off delegate, since we don´t want to wipe lastconnected setting
         centralManager.delegate = nil
         if let connectedCalliope = self.connectedCalliope {
-            self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
+            self.centralManager.cancelPeripheralConnection(connectedCalliope.connectablePeripheral)
         }
     }
     
@@ -282,7 +282,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
         //when we first connect, we stop searching further
         stopCalliopeDiscovery()
         //do not connect twice
-        guard calliope != connectedCalliope else {
+        guard calliope != connectedCalliope as DiscoveredDevice? else {
             return
         }
         //reset last connected, we attempt to connect to a new callipoe now
@@ -292,7 +292,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
     
     func disconnectFromCalliope() {
         if let connectedCalliope = self.connectedCalliope {
-            self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
+            self.centralManager.cancelPeripheralConnection(connectedCalliope.connectablePeripheral)
         }
         if connectedUSBCalliope != nil {
             discoveredCalliopes.removeValue(forKey: CalliopeDiscovery.usbCalliopeName)
@@ -305,7 +305,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
     func disconnectForReboot() {
         if let connectedCalliope = self.connectedCalliope {
             Logger.flash.info("[PartialFlash] Disconnecting for reboot - will auto-reconnect")
-            self.centralManager.cancelPeripheralConnection(connectedCalliope.peripheral)
+            self.centralManager.cancelPeripheralConnection(connectedCalliope.connectablePeripheral)
             // Don't clear connectedCalliope - let didDisconnectPeripheral handle reconnection
         }
     }
@@ -336,7 +336,7 @@ class CalliopeDiscovery: NSObject, BluetoothCentralDelegate {
                 self.errorBlock(NSLocalizedString("Could not find connected Calliope mini in discovered Calliope minis", comment: ""))
                 return
             }
-            self.connectedCalliope = calliope as? DiscoveredBLEDevice
+            self.connectedCalliope = calliope as? ConnectableBLEDevice
         }
     }
     
