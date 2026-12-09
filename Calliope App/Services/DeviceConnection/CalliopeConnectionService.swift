@@ -252,8 +252,9 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
 
     private static let usbDeviceName = "USB_CALLIOPE"
 
-    private static func buildBLEDevice(peripheral: CBPeripheral, name: String) -> DiscoveredBLEDevice {
-        DiscoveredBLEDevice(peripheral: peripheral, name: name)
+    // The real central only hands out CBPeripherals.
+    private static func buildBLEDevice(peripheral: Peripheral, name: String) -> DiscoveredBLEDevice {
+        DiscoveredBLEDevice(peripheral: peripheral as! CBPeripheral, name: name)
     }
 
     private func changedConnector(_ oldValue: DeviceDiscovery) {
