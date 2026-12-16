@@ -15,6 +15,7 @@ import os
 struct PopupEditorWebView: View {
     let editor: Editor
     let alertPublisher: Alertable
+    var fileToOpen: URL? = nil
     @EnvironmentObject private var uploadViewModel: UploadViewModel
     @Environment(\.deviceConnection) private var connection
     @Environment(\.connectionPanel) private var connectionPanel
@@ -25,7 +26,8 @@ struct PopupEditorWebView: View {
             alertPublisher: alertPublisher,
             connection: connection,
             connectionPanel: connectionPanel,
-            uploadFirmware: uploadViewModel.uploadWithoutConfirmation
+            uploadFirmware: uploadViewModel.uploadWithoutConfirmation,
+            fileToOpen: fileToOpen
         )
             .ignoresSafeArea(.keyboard)
             .ignoresSafeArea(.container, edges: .bottom)
@@ -39,6 +41,7 @@ struct EditorWebViewRepresentable: UIViewRepresentable {
     let connection: DeviceConnectionService
     let connectionPanel: ConnectionPanel
     let uploadFirmware: (_ program: HexFile, _ completion: (() -> Void)?) -> Void
+    var fileToOpen: URL? = nil
 
     func makeUIView(context: Context) -> EditorWebView {
         return EditorWebView(
@@ -47,7 +50,8 @@ struct EditorWebViewRepresentable: UIViewRepresentable {
             alertPublisher: alertPublisher,
             connection: connection,
             connectionPanel: connectionPanel,
-            uploadFirmware: uploadFirmware
+            uploadFirmware: uploadFirmware,
+            fileToOpen: fileToOpen
         )
     }
 
@@ -389,6 +393,7 @@ final class EditorWebView: UIView {
     private let connection: DeviceConnectionService
     private let connectionPanel: ConnectionPanel
     let uploadFirmware: (_ program: HexFile, _ completion: (() -> Void)?) -> Void
+    private var fileToOpen: URL?
 
     /// Native-proxy bridge for the Calliope Campus editor. Non-nil only
     /// when `editor is CampusBridgedEditor` — keeps the legacy editors on the
@@ -419,12 +424,14 @@ final class EditorWebView: UIView {
         alertPublisher: Alertable,
         connection: DeviceConnectionService,
         connectionPanel: ConnectionPanel,
-        uploadFirmware: @escaping (_ program: HexFile, _ completion: (() -> Void)?) -> Void
+        uploadFirmware: @escaping (_ program: HexFile, _ completion: (() -> Void)?) -> Void,
+        fileToOpen: URL? = nil
     ) {
         self.alertPublisher = alertPublisher
         self.connection = connection
         self.connectionPanel = connectionPanel
         self.uploadFirmware = uploadFirmware
+        self.fileToOpen = fileToOpen
         super.init(frame: frame)
         self.editor = editor
         let isCampus = editor is CampusEditor
@@ -670,6 +677,7 @@ extension EditorWebView: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation) {
         hideLoading()
         handlePossibleEditorChanges()
+        openPendingFile()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -1027,6 +1035,56 @@ extension EditorWebView {
             return nil
         }
         return "Mozilla/5.0 (iPad; CPU OS 12_3_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.1 Mobile/15E148 Safari/604.1"
+    }
+}
+
+extension EditorWebView {
+
+    //MARK: opening a file in the editor
+
+    private func openPendingFile() {
+        guard let file = fileToOpen, let webView else { return }
+        // Only once, so later navigations in the editor don't import it again
+        fileToOpen = nil
+        let data: Data
+        do {
+            data = try Data(contentsOf: file)
+        } catch {
+            Logger.editor.error("Could not read \(file.lastPathComponent, privacy: .public) to open it in the editor: \(error, privacy: .public)")
+            return
+        }
+        webView.evaluateJavaScript(Self.dropFileScript(data: data, name: file.lastPathComponent)) { _, error in
+            if let error {
+                Logger.editor.error("Opening the file in the editor failed: \(error, privacy: .public)")
+            }
+        }
+    }
+
+    // Same as dragging the file onto the page; editors only cancel dragover once their drop handler is set up, which can be after didFinish.
+    private static func dropFileScript(data: Data, name: String) -> String {
+        let nameLiteral = (try? String(data: JSONEncoder().encode(name), encoding: .utf8)) ?? "\"program.hex\""
+        return """
+        (function() {
+            var bytes = Uint8Array.from(atob('\(data.base64EncodedString())'), function(c) { return c.charCodeAt(0); });
+            var transfer = new DataTransfer();
+            transfer.items.add(new File([bytes], \(nameLiteral), { type: 'application/octet-stream' }));
+            function dispatch(type) {
+                var target = document.elementFromPoint(innerWidth / 2, innerHeight / 2) || document.body;
+                return !target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+            }
+            var attempts = 0;
+            (function tryDrop() {
+                attempts++;
+                dispatch('dragenter');
+                if (!dispatch('dragover') && attempts < 60) {
+                    setTimeout(tryDrop, 500);
+                    return;
+                }
+                console.log('[Calliope iOS] dropping file after ' + attempts + ' attempts');
+                dispatch('drop');
+            })();
+        })();
+        """
     }
 }
 
