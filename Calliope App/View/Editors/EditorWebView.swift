@@ -1053,35 +1053,32 @@ extension EditorWebView {
             Logger.editor.error("Could not read \(file.lastPathComponent, privacy: .public) to open it in the editor: \(error, privacy: .public)")
             return
         }
-        webView.evaluateJavaScript(Self.dropFileScript(data: data, name: file.lastPathComponent)) { _, error in
+        webView.evaluateJavaScript(Self.importFileScript(data: data, name: file.lastPathComponent)) { _, error in
             if let error {
                 Logger.editor.error("Opening the file in the editor failed: \(error, privacy: .public)")
             }
         }
     }
 
-    // Same as dragging the file onto the page; editors only cancel dragover once their drop handler is set up, which can be after didFinish.
-    private static func dropFileScript(data: Data, name: String) -> String {
+    // MakeCode's import dialog and drag-and-drop both end in importFile; window.E is set once the editor has rendered, which can be after didFinish.
+    private static func importFileScript(data: Data, name: String) -> String {
         let nameLiteral = (try? String(data: JSONEncoder().encode(name), encoding: .utf8)) ?? "\"program.hex\""
         return """
         (function() {
             var bytes = Uint8Array.from(atob('\(data.base64EncodedString())'), function(c) { return c.charCodeAt(0); });
-            var transfer = new DataTransfer();
-            transfer.items.add(new File([bytes], \(nameLiteral), { type: 'application/octet-stream' }));
-            function dispatch(type) {
-                var target = document.elementFromPoint(innerWidth / 2, innerHeight / 2) || document.body;
-                return !target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
-            }
+            var file = new File([bytes], \(nameLiteral), { type: 'application/octet-stream' });
             var attempts = 0;
-            (function tryDrop() {
+            (function tryImport() {
                 attempts++;
-                dispatch('dragenter');
-                if (!dispatch('dragover') && attempts < 60) {
-                    setTimeout(tryDrop, 500);
-                    return;
+                var editor = window.E && typeof window.E.getEditor === 'function' ? window.E.getEditor() : null;
+                if (editor && typeof editor.importFile === 'function') {
+                    console.log('[Calliope iOS] importing file after ' + attempts + ' attempts');
+                    editor.importFile(file);
+                } else if (attempts < 60) {
+                    setTimeout(tryImport, 500);
+                } else {
+                    console.error('[Calliope iOS] MakeCode editor not found, could not import the file');
                 }
-                console.log('[Calliope iOS] dropping file after ' + attempts + ' attempts');
-                dispatch('drop');
             })();
         })();
         """
