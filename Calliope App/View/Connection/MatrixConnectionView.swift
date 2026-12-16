@@ -716,9 +716,10 @@ struct GlassElementModifier: ViewModifier {
 
 #Preview("On EditorsAndPrograms") {
     let uploadViewModel = UploadViewModel.preview()
+    let coordinator = RootCoordinator()
     ZStack {
-        EditorsAndProgramsView(viewModel: EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: UserDefaultsSettingsStore()))
-            .environmentObject(RootCoordinator())
+        EditorsAndProgramsView(viewModel: EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: UserDefaultsSettingsStore(), coordinator: coordinator))
+            .environmentObject(coordinator)
 
         MatrixConnectionView(viewModel: PreviewMatrixConnectionViewModel())
             .offset(x: -8)

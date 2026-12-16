@@ -13,7 +13,7 @@ import os
 
 struct RootTabView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var coordinator = RootCoordinator()
+    @StateObject private var coordinator: RootCoordinator
     @StateObject private var homeViewModel: HomeScreenViewModel
     @StateObject private var uploadViewModel: UploadViewModel
     @StateObject private var editorsViewModel: EditorsAndProgramsViewModel
@@ -29,6 +29,8 @@ struct RootTabView: View {
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
+        let coordinator = RootCoordinator()
+        _coordinator = StateObject(wrappedValue: coordinator)
         _matrixConnectionViewModel = ObservedObject(wrappedValue: dependencies.connectionPanel)
         _usbDestinationPicker = ObservedObject(wrappedValue: dependencies.usbDestinationPicker)
         let uploadViewModel = UploadViewModel(
@@ -39,7 +41,7 @@ struct RootTabView: View {
         )
         _uploadViewModel = StateObject(wrappedValue: uploadViewModel)
         _homeViewModel = StateObject(wrappedValue: HomeScreenViewModel(newsService: dependencies.newsService))
-        _editorsViewModel = StateObject(wrappedValue: EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: dependencies.settings))
+        _editorsViewModel = StateObject(wrappedValue: EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: dependencies.settings, coordinator: coordinator))
         _sensordataViewModel = StateObject(wrappedValue: SensordataViewModel(connection: dependencies.connection))
         _appsViewModel = StateObject(wrappedValue: AppsScreenViewModel(settings: dependencies.settings))
         _campusViewModel = StateObject(wrappedValue: CampusViewModel(settings: dependencies.settings))
@@ -148,6 +150,7 @@ struct RootTabView: View {
                 alertPublisher: rootAlertPublisher,
                 uploadViewModel: uploadViewModel,
                 hexFile: url,
+                openInEditor: { coordinator.navigateToEditor(.makeCodeWithFile(url: $0)) },
                 notSaved: { _ in
                     //TODO: handle error
                 }

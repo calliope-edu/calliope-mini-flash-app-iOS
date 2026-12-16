@@ -50,11 +50,13 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
 
     private let uploadViewModel: UploadViewModel
     private let settings: SettingsStore
+    private let coordinator: RootCoordinator
     private var settingsObserver: AnyCancellable?
 
-    init(uploadViewModel: UploadViewModel, settings: SettingsStore, notificationCenter: NotificationCenter = .default) {
+    init(uploadViewModel: UploadViewModel, settings: SettingsStore, coordinator: RootCoordinator, notificationCenter: NotificationCenter = .default) {
         self.uploadViewModel = uploadViewModel
         self.settings = settings
+        self.coordinator = coordinator
         editors = enabledEditors()
         // didChangeNotification is not reliably posted for changes made in the Settings app, so also reload on returning to the app
         settingsObserver = notificationCenter.publisher(for: UserDefaults.didChangeNotification)
@@ -109,7 +111,13 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
         switch result {
         case .success(let url):
             if !(url.lastPathComponent.isEmpty) {
-                HexFileStoreDialog.showStoreHexUI(alertPublisher: self, uploadViewModel: uploadViewModel, hexFile: url, notSaved: { _ in})
+                HexFileStoreDialog.showStoreHexUI(
+                    alertPublisher: self,
+                    uploadViewModel: uploadViewModel,
+                    hexFile: url,
+                    openInEditor: { [coordinator] in coordinator.navigateToEditor(.makeCodeWithFile(url: $0)) },
+                    notSaved: { _ in}
+                )
             }
         case .failure(let error):
             Logger.editor.error("Program import failed: \(error, privacy: .public)")

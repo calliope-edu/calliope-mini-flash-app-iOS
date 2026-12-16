@@ -20,6 +20,7 @@ enum EditorsAndProgramRoute: Hashable {
     case arcadeEditor
     case makeCodeLink(url: String)
     case qrCodeToMakeCode(url: String)
+    case makeCodeWithFile(url: URL)
 }
 
 struct EditorsAndProgramsView<viewModelType: EditorsAndProgramsViewModelProtocol & ObservableObject & Alertable>: View {
@@ -114,11 +115,13 @@ struct EditorsAndProgramsView<viewModelType: EditorsAndProgramsViewModelProtocol
             changeMakeCodeURL(url: url)
         case .qrCodeToMakeCode(let url):
             changeMakeCodeURL(url: url)
+        case .makeCodeWithFile(let url):
+            editorWebView(MakeCode(url: settings.makeCodeUrl), fileToOpen: url)
         }
     }
 
-    func editorWebView(_ editor: Editor) -> some View {
-        PopupEditorWebView(editor: editor, alertPublisher: viewModel)
+    func editorWebView(_ editor: Editor, fileToOpen: URL? = nil) -> some View {
+        PopupEditorWebView(editor: editor, alertPublisher: viewModel, fileToOpen: fileToOpen)
             .subpageTitle(Text(verbatim: editor.name))
     }
 

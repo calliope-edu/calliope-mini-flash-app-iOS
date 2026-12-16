@@ -2100,6 +2100,16 @@
     "Open File" : {
 
     },
+    "Open in MakeCode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In MakeCode öffnen"
+          }
+        }
+      }
+    },
     "Open program" : {
       "localizations" : {
         "de" : {

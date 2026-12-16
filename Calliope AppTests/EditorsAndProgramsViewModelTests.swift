@@ -15,11 +15,13 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
 
     private var settings: FakeSettingsStore!
     private var notificationCenter: NotificationCenter!
+    private var coordinator: RootCoordinator!
 
     override func setUp() {
         super.setUp()
         settings = FakeSettingsStore()
         notificationCenter = NotificationCenter()
+        coordinator = RootCoordinator()
     }
 
     // MARK: - Tests
@@ -85,6 +87,26 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         observer.cancel()
     }
 
+    func testOpeningAFileInMakeCodeNavigatesToMakeCodeWithACopyOfTheFile() throws {
+        let contents = ":020000040000FA\n:00000001FF\n"
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("open-in-makecode-test.hex")
+        try contents.write(to: file, atomically: true, encoding: .utf8)
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        let viewModel = makeViewModel()
+
+        viewModel.openFile(result: .success(file))
+        let action = try XCTUnwrap(viewModel.alert?.actions.first { $0.title == NSLocalizedString("Open in MakeCode", comment: "") })
+        action.execute()
+
+        XCTAssertEqual(coordinator.selectedTab, 1)
+        guard case .makeCodeWithFile(let copy) = coordinator.pendingEditorsRoute else {
+            return XCTFail("Expected MakeCode with a file, got \(String(describing: coordinator.pendingEditorsRoute))")
+        }
+        XCTAssertNotEqual(copy, file)
+        XCTAssertEqual(copy.lastPathComponent, file.lastPathComponent)
+        XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), contents)
+    }
+
     // MARK: - Helpers
 
     private func makeViewModel() -> EditorsAndProgramsViewModel {
@@ -96,6 +118,6 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
             connectionPanel: MatrixConnectionViewModel(connection: PreviewDeviceConnectionService(), usbPolicy: usbPolicy),
             usbPolicy: usbPolicy
         )
-        return EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: settings, notificationCenter: notificationCenter)
+        return EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: settings, coordinator: coordinator, notificationCenter: notificationCenter)
     }
 }

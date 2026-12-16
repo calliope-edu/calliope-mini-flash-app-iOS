@@ -4,6 +4,7 @@
 //
 
 import UIKit
+import os
 
 @MainActor
 enum HexFileStoreDialog {
@@ -19,6 +20,7 @@ enum HexFileStoreDialog {
         alertPublisher: Alertable,
         uploadViewModel: UploadViewModel,
         hexFile: URL,
+        openInEditor: @escaping (URL) -> Void,
         notSaved: @escaping (Error?) -> Void,
         saveCompleted: ((Hex) -> Void)? = nil
     ) {
@@ -39,7 +41,27 @@ enum HexFileStoreDialog {
         }
 
         // Standard-Verhalten für normale Hex-Dateien
-        alertPublisher.alert = getStandardHexUI(uploadViewModel: uploadViewModel, hexFile: hexFile, notSaved: notSaved)
+        alertPublisher.alert = getStandardHexUI(uploadViewModel: uploadViewModel, hexFile: hexFile, openInEditor: openInEditor, notSaved: notSaved)
+    }
+
+    // The editor reads the file only once it has loaded, by then a security-scoped URL is no longer accessible
+    private static func copyForEditor(_ hexFile: URL) -> URL? {
+        let isAccessing = hexFile.startAccessingSecurityScopedResource()
+        defer {
+            if isAccessing {
+                hexFile.stopAccessingSecurityScopedResource()
+            }
+        }
+        do {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("OpenInEditor", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let copy = directory.appendingPathComponent(hexFile.lastPathComponent)
+            try Data(contentsOf: hexFile).write(to: copy, options: .atomic)
+            return copy
+        } catch {
+            Logger.editor.error("Could not copy \(hexFile.lastPathComponent, privacy: .public) to open it in the editor: \(error, privacy: .public)")
+            return nil
+        }
     }
 
     /// "Share" — hands the picked file to the system share sheet.
@@ -110,6 +132,7 @@ enum HexFileStoreDialog {
     private static func getStandardHexUI(
         uploadViewModel: UploadViewModel,
         hexFile: URL,
+        openInEditor: @escaping (URL) -> Void,
         notSaved: @escaping (Error?) -> Void,
         saveCompleted: ((Hex) -> Void)? = nil
     ) -> AppAlert {
@@ -130,6 +153,11 @@ enum HexFileStoreDialog {
                 )
                 program.downloadFile = false
                 uploadViewModel.upload(program)
+            },
+            openInEditor: {
+                if let copy = copyForEditor(hexFile) {
+                    openInEditor(copy)
+                }
             },
             closed: {}
         )
