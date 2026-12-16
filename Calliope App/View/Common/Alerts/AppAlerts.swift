@@ -42,16 +42,21 @@ extension AppAlert {
 
     /// `transferTitle` carries "(USB)" while a USB Calliope is the active
     /// connection, so it is obvious which way the program takes.
-    static func standardHexUI(transferTitle: String, shared: @escaping () -> Void, transfer: @escaping () -> Void, openInEditor: @escaping () -> Void, closed: @escaping () -> Void) -> AppAlert {
-        AppAlert(
+    static func standardHexUI(transferTitle: String, shared: @escaping () -> Void, transfer: @escaping () -> Void, openInEditor: (() -> Void)?, closed: @escaping () -> Void) -> AppAlert {
+        var actions = [StandardAlertAction(transferTitle, handler: transfer)]
+        if let openInEditor {
+            actions.append(StandardAlertAction(NSLocalizedString("Open in MakeCode", comment: ""), handler: openInEditor))
+        }
+        actions += [
+            StandardAlertAction(NSLocalizedString("Share", comment: "Teilen"), handler: shared),
+            StandardAlertAction(NSLocalizedString("Close", comment: ""), role: .cancel, handler: closed),
+        ]
+        return AppAlert(
             title: NSLocalizedString("Opened file", comment: ""),
-            message: NSLocalizedString("Do you want to transfer the program to your Calliope mini or share it?", comment: ""),
-            actions: [
-                StandardAlertAction(transferTitle, handler: transfer),
-                StandardAlertAction(NSLocalizedString("Open in MakeCode", comment: ""), handler: openInEditor),
-                StandardAlertAction(NSLocalizedString("Share", comment: "Teilen"), handler: shared),
-                StandardAlertAction(NSLocalizedString("Close", comment: ""), role: .cancel, handler: closed),
-            ]
+            message: openInEditor == nil
+                ? NSLocalizedString("Do you want to transfer the program to your Calliope mini or share it?", comment: "")
+                : NSLocalizedString("Do you want to transfer the program to your Calliope mini, open it in MakeCode or share it?", comment: ""),
+            actions: actions
         )
     }
 

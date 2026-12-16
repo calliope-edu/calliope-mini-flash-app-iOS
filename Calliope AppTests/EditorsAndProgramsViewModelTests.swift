@@ -88,14 +88,11 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
     }
 
     func testOpeningAFileInMakeCodeNavigatesToMakeCodeWithACopyOfTheFile() throws {
-        let contents = ":020000040000FA\n:00000001FF\n"
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("open-in-makecode-test.hex")
-        try contents.write(to: file, atomically: true, encoding: .utf8)
-        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        let file = HexFixture.makeCodeV3.url
         let viewModel = makeViewModel()
 
         viewModel.openFile(result: .success(file))
-        let action = try XCTUnwrap(viewModel.alert?.actions.first { $0.title == NSLocalizedString("Open in MakeCode", comment: "") })
+        let action = try XCTUnwrap(openInMakeCodeAction(of: viewModel))
         action.execute()
 
         XCTAssertEqual(coordinator.selectedTab, 1)
@@ -104,10 +101,26 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         }
         XCTAssertNotEqual(copy, file)
         XCTAssertEqual(copy.lastPathComponent, file.lastPathComponent)
-        XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), contents)
+        XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: file))
+    }
+
+    func testFilesWithoutACalliopeMakeCodeProjectCannotBeOpenedInMakeCode() {
+        let viewModel = makeViewModel()
+
+        viewModel.openFile(result: .success(HexFixture.microPython.url))
+        XCTAssertNotNil(viewModel.alert)
+        XCTAssertNil(openInMakeCodeAction(of: viewModel))
+
+        viewModel.openFile(result: .success(HexFixture.arcade.url))
+        XCTAssertNotNil(viewModel.alert)
+        XCTAssertNil(openInMakeCodeAction(of: viewModel))
     }
 
     // MARK: - Helpers
+
+    private func openInMakeCodeAction(of viewModel: EditorsAndProgramsViewModel) -> StandardAlertAction? {
+        viewModel.alert?.actions.first { $0.title == NSLocalizedString("Open in MakeCode", comment: "") }
+    }
 
     private func makeViewModel() -> EditorsAndProgramsViewModel {
         let connection = FakeDeviceConnection()

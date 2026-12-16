@@ -66,6 +66,63 @@ struct HexParser {
         return detectedVersions.isEmpty ? [.invalid] : detectedVersions
     }
     
+    // MARK: - MakeCode Source
+
+    // See https://github.com/microsoft/pxt/blob/master/pxtlib/cpp.ts#L135
+    private static let makeCodeSourceMagic: [UInt8] = [0x41, 0x14, 0x0E, 0x2F, 0xB8, 0x2F, 0xA2, 0xBB]
+
+    private struct MakeCodeSourceMeta: Decodable {
+        let pxtTarget: String?
+    }
+
+    // Reads the target (e.g. "calliopemini") of the embedded MakeCode project like MakeCode's own import:
+    // extractSource in https://github.com/microsoft/pxt/blob/master/pxtlib/cpp.ts#L135
+    // pxtTarget stands in for the cloudId check of the "default" importer in https://github.com/microsoft/pxt/blob/master/webapp/src/app.tsx#L2366
+    func makeCodeTarget() -> String? {
+        let urlAccess = url.startAccessingSecurityScopedResource()
+        guard let reader = StreamReader(path: url.path) else {
+            return nil
+        }
+
+        defer {
+            reader.close()
+            if urlAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        // MakeCode only writes its source into full 16 byte data records (type 0x0E in universal hex files)
+        func nextSourceRecord() -> [UInt8]? {
+            while let line = reader.nextLine() {
+                let record = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                if record.hasPrefix(":10"),
+                   let type = HexReader.type(of: record), type == 0x00 || type == 0x0E,
+                   HexReader.validate(record, 16),
+                   let data = HexReader.data(of: record, 16) {
+                    return [UInt8](data)
+                }
+            }
+            return nil
+        }
+
+        var metaLength = 0
+        while metaLength == 0, let bytes = nextSourceRecord() {
+            if Array(bytes.prefix(8)) == Self.makeCodeSourceMagic {
+                metaLength = Int(bytes[8]) | Int(bytes[9]) << 8
+            }
+        }
+
+        var meta = [UInt8]()
+        while meta.count < metaLength, let bytes = nextSourceRecord() {
+            meta += bytes.prefix(metaLength - meta.count)
+        }
+
+        guard metaLength > 0, meta.count == metaLength else {
+            return nil
+        }
+        return (try? JSONDecoder().decode(MakeCodeSourceMeta.self, from: Data(meta)))?.pxtTarget
+    }
+
     // MARK: - Hex Parsing
 
     /// Parses hex file and calls handler for each data entry

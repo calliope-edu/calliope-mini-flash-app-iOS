@@ -1202,6 +1202,16 @@
         }
       }
     },
+    "Do you want to transfer the program to your Calliope mini, open it in MakeCode or share it?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möchtest du das Programm auf deinen Calliope mini übertragen, in MakeCode öffnen oder teilen?"
+          }
+        }
+      }
+    },
     "Do you want to transfer the program to your Calliope mini or share it?" : {
       "comment" : "Program picked from the file picker: transfer or share",
       "localizations" : {

@@ -141,6 +141,8 @@ enum HexFileStoreDialog {
         let transferTitle = uploadViewModel.isUsbConnected
             ? NSLocalizedString("Transfer (USB)", comment: "")
             : NSLocalizedString("Transfer", comment: "")
+        // Calliope's MakeCode only imports projects made for its own target, not e.g. micro:bit ones
+        let canOpenInMakeCode = HexParser(url: hexFile).makeCodeTarget() == "calliopemini"
         return .standardHexUI(
             transferTitle: transferTitle,
             shared: {
@@ -154,11 +156,11 @@ enum HexFileStoreDialog {
                 program.downloadFile = false
                 uploadViewModel.upload(program)
             },
-            openInEditor: {
+            openInEditor: canOpenInMakeCode ? {
                 if let copy = copyForEditor(hexFile) {
                     openInEditor(copy)
                 }
-            },
+            } : nil,
             closed: {}
         )
     }
