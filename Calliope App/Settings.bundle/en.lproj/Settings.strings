@@ -42,7 +42,7 @@
 
 "Add custom WebBluetooth app" = "Add custom WebBluetooth app";
 "Name" = "Name";
-"custom_app_footer" = "The tile appears at the bottom of the apps as soon as a URL is entered (e.g. https://my-site.com).";
+"custom_app_footer" = "The tile appears at the bottom of the apps as soon as a URL is entered (e.g. https://go.calliope.cc/facerobot?mobile=true).";
 
 "Arcade" = "Arcade";
 "MakeCode Arcade öffnen" = "Open MakeCode Arcade";

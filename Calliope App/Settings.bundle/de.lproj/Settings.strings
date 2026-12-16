@@ -43,7 +43,7 @@
 
 "Add custom WebBluetooth app" = "Eigene WebBluetooth-Anwendung hinzufügen";
 "Name" = "Name";
-"custom_app_footer" = "Die Kachel erscheint ganz unten in den Anwendungen, sobald eine URL eingetragen ist (z. B. https://meine-seite.de).";
+"custom_app_footer" = "Die Kachel erscheint ganz unten in den Anwendungen, sobald eine URL eingetragen ist (z. B. https://go.calliope.cc/facerobot?mobile=true).";
 
 "Arcade (nur USB)" = "Arcade (nur USB)";
 "MakeCode Arcade öffnen" = "MakeCode Arcade öffnen";
