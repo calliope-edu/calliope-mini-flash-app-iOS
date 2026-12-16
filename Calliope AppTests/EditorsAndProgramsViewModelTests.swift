@@ -92,34 +92,52 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         let viewModel = makeViewModel()
 
         viewModel.openFile(result: .success(file))
-        let action = try XCTUnwrap(openInMakeCodeAction(of: viewModel))
-        action.execute()
+        XCTAssertNil(openAction(in: "Arcade", of: viewModel))
+        try XCTUnwrap(openAction(in: "MakeCode", of: viewModel)).execute()
 
         XCTAssertEqual(coordinator.selectedTab, 1)
         guard case .makeCodeWithFile(let copy) = coordinator.pendingEditorsRoute else {
             return XCTFail("Expected MakeCode with a file, got \(String(describing: coordinator.pendingEditorsRoute))")
         }
-        XCTAssertNotEqual(copy, file)
-        XCTAssertEqual(copy.lastPathComponent, file.lastPathComponent)
-        XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: file))
+        try assertIsCopy(copy, of: file)
     }
 
-    func testFilesWithoutACalliopeMakeCodeProjectCannotBeOpenedInMakeCode() {
+    func testOpeningAFileInArcadeNavigatesToArcadeWithACopyOfTheFile() throws {
+        let file = HexFixture.arcade.url
+        let viewModel = makeViewModel()
+
+        viewModel.openFile(result: .success(file))
+        XCTAssertNil(openAction(in: "MakeCode", of: viewModel))
+        try XCTUnwrap(openAction(in: "Arcade", of: viewModel)).execute()
+
+        XCTAssertEqual(coordinator.selectedTab, 1)
+        guard case .arcadeWithFile(let copy) = coordinator.pendingEditorsRoute else {
+            return XCTFail("Expected Arcade with a file, got \(String(describing: coordinator.pendingEditorsRoute))")
+        }
+        try assertIsCopy(copy, of: file)
+    }
+
+    func testFilesWithoutAnEmbeddedProjectCannotBeOpenedInAnEditor() {
         let viewModel = makeViewModel()
 
         viewModel.openFile(result: .success(HexFixture.microPython.url))
-        XCTAssertNotNil(viewModel.alert)
-        XCTAssertNil(openInMakeCodeAction(of: viewModel))
 
-        viewModel.openFile(result: .success(HexFixture.arcade.url))
         XCTAssertNotNil(viewModel.alert)
-        XCTAssertNil(openInMakeCodeAction(of: viewModel))
+        XCTAssertNil(openAction(in: "MakeCode", of: viewModel))
+        XCTAssertNil(openAction(in: "Arcade", of: viewModel))
     }
 
     // MARK: - Helpers
 
-    private func openInMakeCodeAction(of viewModel: EditorsAndProgramsViewModel) -> StandardAlertAction? {
-        viewModel.alert?.actions.first { $0.title == NSLocalizedString("Open in MakeCode", comment: "") }
+    private func openAction(in editorName: String, of viewModel: EditorsAndProgramsViewModel) -> StandardAlertAction? {
+        let title = String(format: NSLocalizedString("Open in %@", comment: ""), editorName)
+        return viewModel.alert?.actions.first { $0.title == title }
+    }
+
+    private func assertIsCopy(_ copy: URL, of file: URL, line: UInt = #line) throws {
+        XCTAssertNotEqual(copy, file, line: line)
+        XCTAssertEqual(copy.lastPathComponent, file.lastPathComponent, line: line)
+        XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: file), line: line)
     }
 
     private func makeViewModel() -> EditorsAndProgramsViewModel {

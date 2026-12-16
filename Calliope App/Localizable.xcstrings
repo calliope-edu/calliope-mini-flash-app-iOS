@@ -1202,12 +1202,13 @@
         }
       }
     },
-    "Do you want to transfer the program to your Calliope mini, open it in MakeCode or share it?" : {
+    "Do you want to transfer the program to your Calliope mini, open it in %@ or share it?" : {
+      "comment" : "Editor name",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Möchtest du das Programm auf deinen Calliope mini übertragen, in MakeCode öffnen oder teilen?"
+            "value" : "Möchtest du das Programm auf deinen Calliope mini übertragen, in %@ öffnen oder teilen?"
           }
         }
       }
@@ -2110,12 +2111,13 @@
     "Open File" : {
 
     },
-    "Open in MakeCode" : {
+    "Open in %@" : {
+      "comment" : "Editor name",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In MakeCode öffnen"
+            "value" : "In %@ öffnen"
           }
         }
       }

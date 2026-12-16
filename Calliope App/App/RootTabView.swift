@@ -150,7 +150,7 @@ struct RootTabView: View {
                 alertPublisher: rootAlertPublisher,
                 uploadViewModel: uploadViewModel,
                 hexFile: url,
-                openInEditor: { coordinator.navigateToEditor(.makeCodeWithFile(url: $0)) },
+                openInEditor: { coordinator.navigateToEditor($0) },
                 notSaved: { _ in
                     //TODO: handle error
                 }

@@ -115,7 +115,7 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
                     alertPublisher: self,
                     uploadViewModel: uploadViewModel,
                     hexFile: url,
-                    openInEditor: { [coordinator] in coordinator.navigateToEditor(.makeCodeWithFile(url: $0)) },
+                    openInEditor: { [coordinator] in coordinator.navigateToEditor($0) },
                     notSaved: { _ in}
                 )
             }

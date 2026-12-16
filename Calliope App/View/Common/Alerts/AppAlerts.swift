@@ -42,10 +42,10 @@ extension AppAlert {
 
     /// `transferTitle` carries "(USB)" while a USB Calliope is the active
     /// connection, so it is obvious which way the program takes.
-    static func standardHexUI(transferTitle: String, shared: @escaping () -> Void, transfer: @escaping () -> Void, openInEditor: (() -> Void)?, closed: @escaping () -> Void) -> AppAlert {
+    static func standardHexUI(transferTitle: String, shared: @escaping () -> Void, transfer: @escaping () -> Void, openInEditor: (editorName: String, handler: () -> Void)?, closed: @escaping () -> Void) -> AppAlert {
         var actions = [StandardAlertAction(transferTitle, handler: transfer)]
         if let openInEditor {
-            actions.append(StandardAlertAction(NSLocalizedString("Open in MakeCode", comment: ""), handler: openInEditor))
+            actions.append(StandardAlertAction(String(format: NSLocalizedString("Open in %@", comment: "Editor name"), openInEditor.editorName), handler: openInEditor.handler))
         }
         actions += [
             StandardAlertAction(NSLocalizedString("Share", comment: "Teilen"), handler: shared),
@@ -53,9 +53,9 @@ extension AppAlert {
         ]
         return AppAlert(
             title: NSLocalizedString("Opened file", comment: ""),
-            message: openInEditor == nil
-                ? NSLocalizedString("Do you want to transfer the program to your Calliope mini or share it?", comment: "")
-                : NSLocalizedString("Do you want to transfer the program to your Calliope mini, open it in MakeCode or share it?", comment: ""),
+            message: openInEditor.map {
+                String(format: NSLocalizedString("Do you want to transfer the program to your Calliope mini, open it in %@ or share it?", comment: "Editor name"), $0.editorName)
+            } ?? NSLocalizedString("Do you want to transfer the program to your Calliope mini or share it?", comment: ""),
             actions: actions
         )
     }

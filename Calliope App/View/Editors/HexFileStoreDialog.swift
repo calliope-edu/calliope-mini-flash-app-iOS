@@ -9,6 +9,33 @@ import os
 @MainActor
 enum HexFileStoreDialog {
 
+    // The editors that can import a hex file with an embedded project, by the target the project was made for
+    private enum ImportingEditor {
+        case makeCode, arcade
+
+        init?(makeCodeTarget: String?) {
+            switch makeCodeTarget {
+            case "calliopemini": self = .makeCode
+            case "arcade": self = .arcade
+            default: return nil
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .makeCode: return "MakeCode"
+            case .arcade: return "Arcade"
+            }
+        }
+
+        func route(opening file: URL) -> EditorsAndProgramRoute {
+            switch self {
+            case .makeCode: return .makeCodeWithFile(url: file)
+            case .arcade: return .arcadeWithFile(url: file)
+            }
+        }
+    }
+
     /// Prüft ob es sich um eine Arcade Hex-Datei handelt
     private static func isArcadeHexFile(_ hexFile: URL) -> Bool {
         let file = HexFile(url: hexFile, name: hexFile.lastPathComponent, date: Date())
@@ -20,7 +47,7 @@ enum HexFileStoreDialog {
         alertPublisher: Alertable,
         uploadViewModel: UploadViewModel,
         hexFile: URL,
-        openInEditor: @escaping (URL) -> Void,
+        openInEditor: @escaping (EditorsAndProgramRoute) -> Void,
         notSaved: @escaping (Error?) -> Void,
         saveCompleted: ((Hex) -> Void)? = nil
     ) {
@@ -132,7 +159,7 @@ enum HexFileStoreDialog {
     private static func getStandardHexUI(
         uploadViewModel: UploadViewModel,
         hexFile: URL,
-        openInEditor: @escaping (URL) -> Void,
+        openInEditor: @escaping (EditorsAndProgramRoute) -> Void,
         notSaved: @escaping (Error?) -> Void,
         saveCompleted: ((Hex) -> Void)? = nil
     ) -> AppAlert {
@@ -141,8 +168,8 @@ enum HexFileStoreDialog {
         let transferTitle = uploadViewModel.isUsbConnected
             ? NSLocalizedString("Transfer (USB)", comment: "")
             : NSLocalizedString("Transfer", comment: "")
-        // Calliope's MakeCode only imports projects made for its own target, not e.g. micro:bit ones
-        let canOpenInMakeCode = HexParser(url: hexFile).makeCodeTarget() == "calliopemini"
+        // The editors only import projects made for their own target, not e.g. micro:bit ones
+        let editor = ImportingEditor(makeCodeTarget: HexParser(url: hexFile).makeCodeTarget())
         return .standardHexUI(
             transferTitle: transferTitle,
             shared: {
@@ -156,11 +183,13 @@ enum HexFileStoreDialog {
                 program.downloadFile = false
                 uploadViewModel.upload(program)
             },
-            openInEditor: canOpenInMakeCode ? {
-                if let copy = copyForEditor(hexFile) {
-                    openInEditor(copy)
-                }
-            } : nil,
+            openInEditor: editor.map { editor in
+                (editorName: editor.name, handler: {
+                    if let copy = copyForEditor(hexFile) {
+                        openInEditor(editor.route(opening: copy))
+                    }
+                })
+            },
             closed: {}
         )
     }
