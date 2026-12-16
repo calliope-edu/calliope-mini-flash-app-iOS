@@ -30,6 +30,9 @@ protocol SettingsStore: AnyObject {
     var isRobertaEnabled: Bool { get }
     var isArcadeEnabled: Bool { get }
     var isMicroPythonEnabled: Bool { get }
+    var customAppName: String { get }
+    /// Nil when no valid URL is set, which hides the custom app.
+    var customAppUrl: URL? { get }
 }
 
 final class UserDefaultsSettingsStore: SettingsStore {
@@ -137,5 +140,25 @@ final class UserDefaultsSettingsStore: SettingsStore {
 
     var isMicroPythonEnabled: Bool {
         defaults.object(forKey: SettingsKey.microPython.rawValue) as? Bool ?? SettingsDefaults.microPythonEnabled
+    }
+
+    var customAppName: String {
+        (defaults.string(forKey: SettingsKey.customAppName.rawValue) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var customAppUrl: URL? {
+        let text = (defaults.string(forKey: SettingsKey.customAppUrl.rawValue) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            return nil
+        }
+        // Users often type just the domain
+        let urlString = text.contains("://") ? text : "https://" + text
+        guard let url = URL(string: urlString),
+              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              url.host?.isEmpty == false
+        else {
+            return nil
+        }
+        return url
     }
 }

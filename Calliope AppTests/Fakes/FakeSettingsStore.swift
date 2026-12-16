@@ -25,4 +25,6 @@ final class FakeSettingsStore: SettingsStore {
     var isRobertaEnabled = true
     var isArcadeEnabled = true
     var isMicroPythonEnabled = true
+    var customAppName = ""
+    var customAppUrl: URL?
 }

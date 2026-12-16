@@ -94,6 +94,9 @@ enum SettingsDefaults {
             return true
         case .calliopeBlocksUrl:
             return calliopeBlocksUrl
+
+        case .customAppName, .customAppUrl:
+            return ""
         }
     }
 }

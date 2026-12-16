@@ -40,6 +40,10 @@
 /* (No Comment) */
 "URL" = "URL";
 
+"Add custom WebBluetooth app" = "Add custom WebBluetooth app";
+"Name" = "Name";
+"custom_app_footer" = "The tile appears at the bottom of the apps as soon as a URL is entered (e.g. https://my-site.com).";
+
 "Arcade" = "Arcade";
 "MakeCode Arcade öffnen" = "Open MakeCode Arcade";
 "arcade_info_text" = "With MakeCode Arcade you can create games for your Calliope mini in combination with a display or even a console.Transfer only works via USB cable.";
