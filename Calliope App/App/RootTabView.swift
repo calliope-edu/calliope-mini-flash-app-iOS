@@ -18,7 +18,7 @@ struct RootTabView: View {
     @StateObject private var uploadViewModel: UploadViewModel
     @StateObject private var editorsViewModel: EditorsAndProgramsViewModel
     @StateObject private var sensordataViewModel: SensordataViewModel
-    @StateObject private var appsViewModel = AppsScreenViewModel()
+    @StateObject private var appsViewModel: AppsScreenViewModel
     @StateObject private var campusViewModel: CampusViewModel
     @StateObject private var rootAlertPublisher = RootAlertPublisher()
     @ObservedObject private var matrixConnectionViewModel: MatrixConnectionViewModel
@@ -41,6 +41,7 @@ struct RootTabView: View {
         _homeViewModel = StateObject(wrappedValue: HomeScreenViewModel(newsService: dependencies.newsService))
         _editorsViewModel = StateObject(wrappedValue: EditorsAndProgramsViewModel(uploadViewModel: uploadViewModel, settings: dependencies.settings))
         _sensordataViewModel = StateObject(wrappedValue: SensordataViewModel(connection: dependencies.connection))
+        _appsViewModel = StateObject(wrappedValue: AppsScreenViewModel(settings: dependencies.settings))
         _campusViewModel = StateObject(wrappedValue: CampusViewModel(settings: dependencies.settings))
     }
 
