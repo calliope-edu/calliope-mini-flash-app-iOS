@@ -27,7 +27,7 @@ final class AppsScreenViewModelTests: XCTestCase {
         let viewModel = makeViewModel()
 
         XCTAssertEqual(viewModel.tileData.rightItems.count, 4)
-        XCTAssertFalse(viewModel.tileData.rightItems.contains { $0.tileItem.title == "Meine App" })
+        XCTAssertFalse(viewModel.tileData.rightItems.contains { $0.tileItem.isCompact })
     }
 
     func testCustomAppIsShownLast() {
@@ -40,6 +40,7 @@ final class AppsScreenViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.tileData.rightItems.count, 5)
         XCTAssertEqual(last?.tileItem.title, "Meine App")
         XCTAssertEqual(last?.destination, .webApp(url: "https://example.com/app"))
+        XCTAssertEqual(last?.tileItem.isCompact, true)
     }
 
     func testCustomAppWithoutNameUsesTheFallbackName() {

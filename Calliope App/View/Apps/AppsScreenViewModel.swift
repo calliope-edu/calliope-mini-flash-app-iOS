@@ -69,7 +69,7 @@ class AppsScreenViewModel: ObservableObject, Alertable {
         guard let customApp else {
             return builtInApps
         }
-        let customItem = AppItem(tileItem: TileItem(title: customApp.name, imageSource: ImageSource.local("control"), color: Color("calliope-yellow"), textColor: .white), destination: .webApp(url: customApp.url.absoluteString))
+        let customItem = AppItem(tileItem: TileItem(title: customApp.name, imageSource: nil, color: Color("calliope-yellow"), textColor: .white), destination: .webApp(url: customApp.url.absoluteString))
         return builtInApps + [customItem]
     }
 }

@@ -148,9 +148,17 @@ struct TileGridView<ItemType: HasTileItem>: View {
     @ViewBuilder
     private var gridContent: some View {
         ForEach(items) { item in
-            Tile(tileItem: item.tileItem, size: tileSize)
+            Tile(tileItem: item.tileItem, size: size(for: item.tileItem))
                 .onTapGesture { onSelect(item) }
         }
+    }
+
+    private func size(for tileItem: TileItem) -> CGSize {
+        // In portrait the tiles scroll sideways, where a lower tile would look out of place
+        guard tileItem.isCompact, orientation == .landscape else {
+            return tileSize
+        }
+        return CGSize(width: tileSize.width, height: tileSize.height / 2)
     }
 }
 
@@ -169,9 +177,14 @@ extension HasTileItem {
 struct TileItem: Identifiable, Hashable {
     let id = UUID()
     let title: String
-    let imageSource: ImageSource
+    /// Nil gives a compact tile that only shows the title.
+    let imageSource: ImageSource?
     let color: Color
     let textColor: Color
+
+    var isCompact: Bool {
+        imageSource == nil
+    }
 }
 
 enum Orientation {
@@ -190,7 +203,27 @@ struct Tile: View {
     let size: CGSize
 
     var body: some View {
-        return VStack(spacing: 0) {
+        if tileItem.isCompact {
+            compactBody
+        } else {
+            imageBody
+        }
+    }
+
+    private var compactBody: some View {
+        Text(tileItem.title).font(.custom("RobotoCondensed-Bold", size: 30))
+            .foregroundColor(tileItem.textColor)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .padding(12)
+            .frame(width: size.width, height: size.height)
+            .background(tileItem.color)
+            .cornerRadius(12)
+    }
+
+    private var imageBody: some View {
+        VStack(spacing: 0) {
             switch tileItem.imageSource {
             case .local(let imageName):
                 Image(imageName)
@@ -222,6 +255,8 @@ struct Tile: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
 
+            case nil:
+                EmptyView()
             }
 
             Rectangle()
