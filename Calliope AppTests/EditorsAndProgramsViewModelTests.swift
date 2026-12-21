@@ -162,6 +162,24 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         }
     }
 
+    func testFilesCannotBeOpenedInDisabledEditors() {
+        let cases: [(setting: ReferenceWritableKeyPath<FakeSettingsStore, Bool>, fixture: HexFixture, editorName: String)] = [
+            (\.isMakeCodeEnabled, .makeCodeV3, "MakeCode"),
+            (\.isArcadeEnabled, .arcade, "Arcade"),
+            (\.isMicroPythonEnabled, .microPython, "MicroPython"),
+        ]
+        for (setting, fixture, editorName) in cases {
+            settings = FakeSettingsStore()
+            settings[keyPath: setting] = false
+            let viewModel = makeViewModel()
+
+            viewModel.openFile(result: .success(fixture.url))
+
+            XCTAssertNotNil(viewModel.alert, editorName)
+            XCTAssertNil(openAction(in: editorName, of: viewModel), editorName)
+        }
+    }
+
     // MARK: - Helpers
 
     private func openAction(in editorName: String, of viewModel: EditorsAndProgramsViewModel) -> StandardAlertAction? {

@@ -32,6 +32,14 @@ enum HexFileStoreDialog {
             }
         }
 
+        func isEnabled(in settings: SettingsStore) -> Bool {
+            switch self {
+            case .makeCode: return settings.isMakeCodeEnabled
+            case .arcade: return settings.isArcadeEnabled
+            case .microPython: return settings.isMicroPythonEnabled
+            }
+        }
+
         func route(opening file: URL) -> EditorsAndProgramRoute {
             switch self {
             case .makeCode: return .makeCodeWithFile(url: file)
@@ -51,6 +59,7 @@ enum HexFileStoreDialog {
     public static func showStoreHexUI(
         alertPublisher: Alertable,
         uploadViewModel: UploadViewModel,
+        settings: SettingsStore,
         hexFile: URL,
         openInEditor: @escaping (EditorsAndProgramRoute) -> Void,
         notSaved: @escaping (Error?) -> Void,
@@ -73,7 +82,7 @@ enum HexFileStoreDialog {
         }
 
         // Standard-Verhalten für normale Hex-Dateien
-        alertPublisher.alert = getStandardHexUI(uploadViewModel: uploadViewModel, hexFile: hexFile, openInEditor: openInEditor, notSaved: notSaved)
+        alertPublisher.alert = getStandardHexUI(uploadViewModel: uploadViewModel, settings: settings, hexFile: hexFile, openInEditor: openInEditor, notSaved: notSaved)
     }
 
     // The editor reads the file only once it has loaded, by then a security-scoped URL is no longer accessible
@@ -163,6 +172,7 @@ enum HexFileStoreDialog {
     /// Standard UI für normale Hex-Dateien
     private static func getStandardHexUI(
         uploadViewModel: UploadViewModel,
+        settings: SettingsStore,
         hexFile: URL,
         openInEditor: @escaping (EditorsAndProgramRoute) -> Void,
         notSaved: @escaping (Error?) -> Void,
@@ -173,7 +183,7 @@ enum HexFileStoreDialog {
         let transferTitle = uploadViewModel.isUsbConnected
             ? NSLocalizedString("Transfer (USB)", comment: "")
             : NSLocalizedString("Transfer", comment: "")
-        let editor = ImportingEditor(hexFile: hexFile)
+        let editor = ImportingEditor(hexFile: hexFile).flatMap { $0.isEnabled(in: settings) ? $0 : nil }
         return .standardHexUI(
             transferTitle: transferTitle,
             shared: {

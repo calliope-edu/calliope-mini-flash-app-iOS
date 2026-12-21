@@ -149,6 +149,7 @@ struct RootTabView: View {
             HexFileStoreDialog.showStoreHexUI(
                 alertPublisher: rootAlertPublisher,
                 uploadViewModel: uploadViewModel,
+                settings: dependencies.settings,
                 hexFile: url,
                 openInEditor: { coordinator.navigateToEditor($0) },
                 notSaved: { _ in

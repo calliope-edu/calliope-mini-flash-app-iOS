@@ -114,6 +114,7 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
                 HexFileStoreDialog.showStoreHexUI(
                     alertPublisher: self,
                     uploadViewModel: uploadViewModel,
+                    settings: settings,
                     hexFile: url,
                     openInEditor: { [coordinator] in coordinator.navigateToEditor($0) },
                     notSaved: { _ in}
