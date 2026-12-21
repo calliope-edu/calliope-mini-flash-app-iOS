@@ -73,21 +73,6 @@ struct CalliopeMiniBlocksView<viewModelType: CalliopeMiniBlocksViewModelProtocol
     }
 }
 
-struct SizedBox: View {
-    let width: Double?
-    let height: Double?
-
-    init(width: Double? = nil, height: Double? = nil) {
-        self.width = width
-        self.height = height
-    }
-
-    var body: some View {
-        Color.clear
-            .frame(width: width ?? .infinity, height: height ?? .infinity)
-    }
-}
-
 struct CalliopeMiniBlocksView_Previews: PreviewProvider {
     static var previews: some View {
         CalliopeMiniBlocksView(viewModel: PreviewCalliopeMiniBlocksViewModel())
