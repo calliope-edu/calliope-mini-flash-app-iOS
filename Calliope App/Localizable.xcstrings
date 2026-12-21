@@ -311,16 +311,6 @@
         }
       }
     },
-    "An introduction to Scratch programming with the Calliope mini Blocks app, instructions and project ideas can be found on the website." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Einführung in die Scratch Programmierung mit der Calliope mini Blocks App, Anleitungen und Projektideen findest du auf der Webseite."
-          }
-        }
-      }
-    },
     "Apps" : {
       "localizations" : {
         "de" : {
@@ -795,16 +785,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "USB Verbindung"
-          }
-        }
-      }
-    },
-    "Connect your calliope mini with the iPad." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbinde deinen Calliope mini mit dem iPad."
           }
         }
       }
@@ -1487,16 +1467,6 @@
         }
       }
     },
-    "First transfer the Scratch program to your Calliope mini to run the Scratch programs directly." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übertrage zuerst das Scratch Startprogramm auf deinen Calliope mini, um die Scratch Programme direkt auszuführen."
-          }
-        }
-      }
-    },
     "Flip through the programs by pressing the keys A or B" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1801,16 +1771,6 @@
         }
       }
     },
-    "Load the Calliope mini Blocks app from the app store and get started!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lade die Calliope mini Blocks App aus dem App Store und lege direkt lost!"
-          }
-        }
-      }
-    },
     "LONG-TERM MEASUREMENT" : {
       "localizations" : {
         "de" : {
@@ -1872,12 +1832,6 @@
           }
         }
       }
-    },
-    "Mini_Blocks_Program_V2" : {
-
-    },
-    "Mini_Blocks_Program_V3" : {
-
     },
     "Minimum" : {
       "extractionState" : "manual",
@@ -2290,16 +2244,6 @@
         }
       }
     },
-    "Program your Calliope mini with Scratch!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programmiere deinen Calliope mini mit Scratch!"
-          }
-        }
-      }
-    },
     "PROGRAMMING ENVIRONMENTS" : {
       "localizations" : {
         "de" : {
@@ -2444,16 +2388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QR-Code scannen"
-          }
-        }
-      }
-    },
-    "Scratch is a project of the Scratch Foundation, in collaboration with the Lifelong Kidergarden Group at the MIT Media Lab. It is available for free at https://scratch.mit.edu." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scratch ist ein Projek der Scratch Foundation in Zusammenarbeit mit der Lifelong Kindergarden Group des MIT Media Lab. Es ist kostenlos verfügbar unter https://scratch.mit.edu."
           }
         }
       }
