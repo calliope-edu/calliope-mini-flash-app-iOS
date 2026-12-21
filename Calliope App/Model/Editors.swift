@@ -255,7 +255,7 @@ final class CampusEditor: CampusBridgedEditor {
 }
 
 final class CampusBlocksEditor: CampusBridgedEditor {
-    public let name = "Campus Blocks"
+    public let name = "Calliope mini Blocks"
     public let campusPath = "blocks"
     public let campusUrl: URL?
 
