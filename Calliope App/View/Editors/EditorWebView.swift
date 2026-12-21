@@ -446,7 +446,7 @@ final class EditorWebView: UIView {
 
     private func setupWebViewAndLoad(editor: Editor) {
         let isCampus = editor is CampusEditor
-        webView = setupWebView(registersNativeBridge: editor is CampusBridgedEditor, background: isCampus ? .campusBackground : nil)
+        webView = setupWebView(nativeBridgeEditor: editor as? CampusBridgedEditor, background: isCampus ? .campusBackground : nil)
         scratchLink.setup(webView: webView!)
         scratchLink.delegate = self
         // KVO on url also catches the Campus SPA's pushState navigations, which skip the navigation delegate.
@@ -475,7 +475,7 @@ final class EditorWebView: UIView {
         ])
     }
 
-    private func setupWebView(registersNativeBridge: Bool, background: UIColor?) -> WKWebView {
+    private func setupWebView(nativeBridgeEditor: CampusBridgedEditor?, background: UIColor?) -> WKWebView {
         let controller = WKUserContentController()
 
         #if DEBUG
@@ -508,8 +508,7 @@ final class EditorWebView: UIView {
         webView.navigationDelegate = self
         webView.uiDelegate = self
 
-        // For every Calliope Campus editor (the campus home and its /blocks,
-        // /makecode and /python flavours — anything conforming to
+        // For every Calliope Campus editor (anything conforming to
         // `CampusBridgedEditor`), register the native-proxy bridge as the
         // `calliope` script-message handler BEFORE the page loads. The widget's
         // detection probe (`window.webkit?.messageHandlers?.calliope`) needs
@@ -528,8 +527,8 @@ final class EditorWebView: UIView {
         // (where iOS WKWebView has neither WebUSB nor Web Bluetooth →
         // status = unsupported). Same pattern used by the working
         // WBWebView reference impl.
-        if registersNativeBridge {
-            let handler = CalliopeProxyMessageHandler(webView: webView, connection: connection, connectionPanel: connectionPanel)
+        if let nativeBridgeEditor {
+            let handler = CalliopeProxyMessageHandler(webView: webView, connection: connection, connectionPanel: connectionPanel, editorUrl: nativeBridgeEditor.url)
             self.proxyMessageHandler = handler
             webView.configuration.userContentController.add(
                 handler,

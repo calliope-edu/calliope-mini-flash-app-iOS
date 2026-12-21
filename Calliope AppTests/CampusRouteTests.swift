@@ -28,4 +28,10 @@ final class CampusRouteTests: XCTestCase {
         XCTAssertNil(CampusRoute.url(path: "blocks", on: URL(string: "campus")))
         XCTAssertNil(CampusRoute.url(path: "blocks", on: nil))
     }
+
+    func testBlocksEditorUsesItsOwnUrlUnchanged() {
+        let configured = URL(string: "https://blocks.example.com/editor?mobile=true")
+
+        XCTAssertEqual(CampusBlocksEditor(url: configured).url, configured)
+    }
 }

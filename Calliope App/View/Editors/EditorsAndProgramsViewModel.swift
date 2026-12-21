@@ -73,7 +73,10 @@ class EditorsAndProgramsViewModel: EditorsAndProgramsViewModelProtocol, Observab
     }
 
     private func enabledEditors() -> [EditorTileConfig] {
-        var editors = [EditorTileConfig(name: "Calliope mini Blocks", iconName: "editors_blocks_transparent", backgroundColor: Color.white, imageSize: 0.9)]
+        var editors: [EditorTileConfig] = []
+        if settings.isBlocksMiniEditorEnabled {
+            editors.append(EditorTileConfig(name: "Calliope mini Blocks", iconName: "editors_blocks_transparent", backgroundColor: Color.white, imageSize: 0.9))
+        }
         if settings.isMakeCodeEnabled {
             // Scanned codes always open in MakeCode
             editors.append(EditorTileConfig(name: "MakeCode", iconName: "editors_makecode"))

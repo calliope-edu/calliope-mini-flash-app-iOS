@@ -29,6 +29,7 @@ protocol SettingsStore: AnyObject {
     var isMakeCodeEnabled: Bool { get }
     var isRobertaEnabled: Bool { get }
     var isArcadeEnabled: Bool { get }
+    var isBlocksMiniEditorEnabled: Bool { get }
     var isMicroPythonEnabled: Bool { get }
     var customAppName: String { get }
     /// Nil when no valid URL is set, which hides the custom app.
@@ -136,6 +137,10 @@ final class UserDefaultsSettingsStore: SettingsStore {
 
     var isArcadeEnabled: Bool {
         defaults.object(forKey: SettingsKey.arcade.rawValue) as? Bool ?? SettingsDefaults.arcadeEnabled
+    }
+
+    var isBlocksMiniEditorEnabled: Bool {
+        defaults.object(forKey: SettingsKey.blocksMiniEditor.rawValue) as? Bool ?? SettingsDefaults.blocksMiniEditorEnabled
     }
 
     var isMicroPythonEnabled: Bool {

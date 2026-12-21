@@ -168,7 +168,9 @@ final class UserDefaultsSettingsStoreTests: XCTestCase {
         defaults.set(false, forKey: SettingsKey.roberta.rawValue)
         defaults.set(false, forKey: SettingsKey.arcade.rawValue)
         defaults.set(false, forKey: SettingsKey.microPython.rawValue)
+        defaults.set(false, forKey: SettingsKey.blocksMiniEditor.rawValue)
 
+        XCTAssertFalse(store.isBlocksMiniEditorEnabled)
         XCTAssertFalse(store.isMakeCodeEnabled)
         XCTAssertFalse(store.isRobertaEnabled)
         XCTAssertFalse(store.isArcadeEnabled)
@@ -176,6 +178,7 @@ final class UserDefaultsSettingsStoreTests: XCTestCase {
     }
 
     func testEditorsAreEnabledByDefault() {
+        XCTAssertTrue(store.isBlocksMiniEditorEnabled)
         XCTAssertTrue(store.isMakeCodeEnabled)
         XCTAssertTrue(store.isRobertaEnabled)
         XCTAssertTrue(store.isArcadeEnabled)

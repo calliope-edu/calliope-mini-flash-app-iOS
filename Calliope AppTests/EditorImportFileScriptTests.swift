@@ -32,7 +32,7 @@ final class EditorImportFileScriptTests: XCTestCase {
     }
 
     func testOtherEditorsCannotImportFiles() {
-        for editor: Editor in [RobertaEditor(url: nil), CampusBlocksEditor(campusUrl: nil)] {
+        for editor: Editor in [RobertaEditor(url: nil), CampusBlocksEditor(url: nil)] {
             XCTAssertNil(editor.importFileScript(data: data, name: "program.hex"), editor.name)
         }
     }

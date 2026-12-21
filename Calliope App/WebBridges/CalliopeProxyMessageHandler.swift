@@ -37,7 +37,22 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         CampusUrls.isCampusUrl(url)
     }
 
+    // The editor's own host is allowed too, so a user-configured editor URL keeps working.
+    static func isAllowedOrigin(scheme: String?, host: String?, editorUrl: URL?) -> Bool {
+        if CampusUrls.isAllowed(scheme: scheme, host: host) {
+            return true
+        }
+        guard scheme?.lowercased() == "https",
+              let host = host?.lowercased(), !host.isEmpty,
+              editorUrl?.scheme?.lowercased() == "https"
+        else {
+            return false
+        }
+        return host == editorUrl?.host?.lowercased()
+    }
+
     private weak var webView: WKWebView?
+    private let editorUrl: URL?
     private let connection: DeviceConnectionService
     private let connectionPanel: ConnectionPanel
 
@@ -198,8 +213,9 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
     private static let flashReconnectScanRearmSeconds = 15.0
     private static let flashReconnectPollMs = 500
 
-    init(webView: WKWebView, connection: DeviceConnectionService, connectionPanel: ConnectionPanel) {
+    init(webView: WKWebView, connection: DeviceConnectionService, connectionPanel: ConnectionPanel, editorUrl: URL? = nil) {
         self.webView = webView
+        self.editorUrl = editorUrl
         self.connection = connection
         self.connectionPanel = connectionPanel
         super.init()
@@ -261,7 +277,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         // drop silently, so the widget's promise rejects with a clear reason.
         let origin = message.frameInfo.securityOrigin
         let scheme = origin.`protocol`
-        guard CampusUrls.isAllowed(scheme: scheme, host: origin.host) else {
+        guard Self.isAllowedOrigin(scheme: scheme, host: origin.host, editorUrl: editorUrl) else {
             Logger.editor.notice("[ProxyBridge] dispatch refused — origin not in campus allowlist: \(scheme, privacy: .public)://\(origin.host, privacy: .public)")
             replyError(id: id, message: "bridge unavailable for this origin")
             return

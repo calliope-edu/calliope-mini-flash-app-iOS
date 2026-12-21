@@ -18,17 +18,13 @@ enum SettingsDefaults {
     static let defaultProgramV1AndV2Url = "https://go.calliope.cc/downloads/Demov1.hex"
     static let arcadeUrl = "https://arcade.calliope.cc"
     static let calliopeBlocksUrl = "https://calliope.cc/downloads/blocks.hex"
-    static let blocksMiniEditorUrl = "https://blocks.calliope.cc"
+    static let blocksMiniEditorUrl = "https://campus.calliope.cc/blocks"
     static let microPythonUrl = "https://python.calliope.cc?mobile=true"
-    // ORIGIN ONLY — no path. Every campus-hosted editor (the campus home plus
-    // the /blocks, /makecode and /python flavours) derives its URL from this
-    // one value via `CampusRoute`, so bumping the deployment is a one-line
-    // change here.
     static let campusUrl = "https://campus.calliope.cc"
 
     static let localEditorEnabled = false
     static let makeCodeEnabled = true
-    static let blocksMiniEditorEnabled = UIDevice.current.userInterfaceIdiom != .phone
+    static let blocksMiniEditorEnabled = true
     static let robertaEnabled = true
     static let arcadeEnabled = true
     static let playgroundsEnabled = UIDevice.current.userInterfaceIdiom != .phone

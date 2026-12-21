@@ -106,7 +106,7 @@ struct EditorsAndProgramsView<viewModelType: EditorsAndProgramsViewModelProtocol
         case .openRobertaLab:
             editorWebView(RobertaEditor(url: settings.robertaUrl))
         case .calliopeMiniBlocks:
-            editorWebView(CampusBlocksEditor(campusUrl: settings.campusUrl))
+            editorWebView(CampusBlocksEditor(url: settings.blocksMiniEditorUrl))
         case .arcadeLanding:
             ArcadeView(viewModel: ArcadeViewModel(openArcade: { router.push(.arcadeEditor) }))
                 .subpageTitle(Text(verbatim: "MakeCode Arcade"))

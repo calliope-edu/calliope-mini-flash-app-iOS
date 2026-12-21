@@ -165,11 +165,6 @@ final class MicroPython: Editor {
 }
 
 /// Resolves the routes of the configured Calliope Campus deployment.
-///
-/// The campus home and every campus-hosted editor flavour live on the SAME
-/// deployment, so they all derive from the single `campusUrl` preference —
-/// bumping the deployment is then one edit (`SettingsDefaults.campusUrl`)
-/// instead of one per editor, and the set can never end up half-migrated.
 enum CampusRoute {
 
     /// Absolute URL of `path` ("" = the campus home) on the configured campus.
@@ -201,18 +196,10 @@ enum CampusRoute {
 /// These drive BLE, flashing and raw GATT through the native-proxy bridge
 /// (`CalliopeProxyMessageHandler`) rather than the legacy download-capture
 /// path, so `EditorViewController` attaches the bridge to any editor conforming
-/// to this protocol — one gate for the campus home and all of its flavours.
-protocol CampusBridgedEditor: Editor {
-    /// Route under the campus origin. "" is the campus home.
-    var campusPath: String { get }
-    var campusUrl: URL? { get }
-}
+/// to this protocol — one gate for the campus home and the Blocks editor.
+protocol CampusBridgedEditor: Editor {}
 
 extension CampusBridgedEditor {
-    var url: URL? {
-        return CampusRoute.url(path: campusPath, on: campusUrl)
-    }
-
     /// Campus never hands a file to the app on the flash path — the bridge does
     /// that. The MakeCode matcher stays wired up because the campus-hosted
     /// MakeCode flavour can still trigger a classic hex download (e.g. "save to
@@ -228,41 +215,19 @@ extension CampusBridgedEditor {
 
 final class CampusEditor: CampusBridgedEditor {
     public let name = "Calliope Campus"
-    public let campusPath = ""
-    public let campusUrl: URL?
+    public let url: URL?
 
     init(campusUrl: URL?) {
-        self.campusUrl = campusUrl
+        url = CampusRoute.url(path: "", on: campusUrl)
     }
 }
 
 final class CampusBlocksEditor: CampusBridgedEditor {
     public let name = "Calliope mini Blocks"
-    public let campusPath = "blocks"
-    public let campusUrl: URL?
+    public let url: URL?
 
-    init(campusUrl: URL?) {
-        self.campusUrl = campusUrl
-    }
-}
-
-final class CampusMakeCodeEditor: CampusBridgedEditor {
-    public let name = "Campus MakeCode"
-    public let campusPath = "makecode"
-    public let campusUrl: URL?
-
-    init(campusUrl: URL?) {
-        self.campusUrl = campusUrl
-    }
-}
-
-final class CampusPythonEditor: CampusBridgedEditor {
-    public let name = "Campus Python"
-    public let campusPath = "python"
-    public let campusUrl: URL?
-
-    init(campusUrl: URL?) {
-        self.campusUrl = campusUrl
+    init(url: URL?) {
+        self.url = url
     }
 }
 
