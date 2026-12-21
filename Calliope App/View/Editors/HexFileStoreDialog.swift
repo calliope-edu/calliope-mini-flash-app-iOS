@@ -9,14 +9,17 @@ import os
 @MainActor
 enum HexFileStoreDialog {
 
-    // The editors that can import a hex file with an embedded project, by the target the project was made for
+    // The editors that can import a hex file with an embedded project, by the editor the project was made in
     private enum ImportingEditor {
-        case makeCode, arcade
+        case makeCode, arcade, microPython
 
-        init?(makeCodeTarget: String?) {
-            switch makeCodeTarget {
+        // The editors only import projects made for their own target, not e.g. micro:bit ones
+        init?(hexFile: URL) {
+            let parser = HexParser(url: hexFile)
+            switch parser.makeCodeTarget() {
             case "calliopemini": self = .makeCode
             case "arcade": self = .arcade
+            case nil where parser.hasMicroPythonProgram(): self = .microPython
             default: return nil
             }
         }
@@ -25,6 +28,7 @@ enum HexFileStoreDialog {
             switch self {
             case .makeCode: return "MakeCode"
             case .arcade: return "Arcade"
+            case .microPython: return "MicroPython"
             }
         }
 
@@ -32,6 +36,7 @@ enum HexFileStoreDialog {
             switch self {
             case .makeCode: return .makeCodeWithFile(url: file)
             case .arcade: return .arcadeWithFile(url: file)
+            case .microPython: return .microPythonWithFile(url: file)
             }
         }
     }
@@ -168,8 +173,7 @@ enum HexFileStoreDialog {
         let transferTitle = uploadViewModel.isUsbConnected
             ? NSLocalizedString("Transfer (USB)", comment: "")
             : NSLocalizedString("Transfer", comment: "")
-        // The editors only import projects made for their own target, not e.g. micro:bit ones
-        let editor = ImportingEditor(makeCodeTarget: HexParser(url: hexFile).makeCodeTarget())
+        let editor = ImportingEditor(hexFile: hexFile)
         return .standardHexUI(
             transferTitle: transferTitle,
             shared: {

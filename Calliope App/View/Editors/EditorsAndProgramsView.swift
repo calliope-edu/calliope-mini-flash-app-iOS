@@ -22,6 +22,7 @@ enum EditorsAndProgramRoute: Hashable {
     case qrCodeToMakeCode(url: String)
     case makeCodeWithFile(url: URL)
     case arcadeWithFile(url: URL)
+    case microPythonWithFile(url: URL)
 }
 
 struct EditorsAndProgramsView<viewModelType: EditorsAndProgramsViewModelProtocol & ObservableObject & Alertable>: View {
@@ -120,6 +121,8 @@ struct EditorsAndProgramsView<viewModelType: EditorsAndProgramsViewModelProtocol
             editorWebView(MakeCode(url: settings.makeCodeUrl), fileToOpen: url)
         case .arcadeWithFile(let url):
             editorWebView(ArcadeEditor(url: settings.arcadeUrl), fileToOpen: url)
+        case .microPythonWithFile(let url):
+            editorWebView(MicroPython(url: settings.microPythonUrl), fileToOpen: url)
         }
     }
 

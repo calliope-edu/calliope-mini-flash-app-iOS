@@ -1043,7 +1043,7 @@ extension EditorWebView {
     //MARK: opening a file in the editor
 
     private func openPendingFile() {
-        guard let file = fileToOpen, let webView else { return }
+        guard let file = fileToOpen, let webView, let editor else { return }
         // Only once, so later navigations in the editor don't import it again
         fileToOpen = nil
         let data: Data
@@ -1053,35 +1053,15 @@ extension EditorWebView {
             Logger.editor.error("Could not read \(file.lastPathComponent, privacy: .public) to open it in the editor: \(error, privacy: .public)")
             return
         }
-        webView.evaluateJavaScript(Self.importFileScript(data: data, name: file.lastPathComponent)) { _, error in
+        guard let script = editor.importFileScript(data: data, name: file.lastPathComponent) else {
+            Logger.editor.error("\(editor.name, privacy: .public) cannot open files")
+            return
+        }
+        webView.evaluateJavaScript(script) { _, error in
             if let error {
                 Logger.editor.error("Opening the file in the editor failed: \(error, privacy: .public)")
             }
         }
-    }
-
-    // MakeCode's import dialog and drag-and-drop both end in importFile; window.E is set once the editor has rendered, which can be after didFinish.
-    private static func importFileScript(data: Data, name: String) -> String {
-        let nameLiteral = (try? String(data: JSONEncoder().encode(name), encoding: .utf8)) ?? "\"program.hex\""
-        return """
-        (function() {
-            var bytes = Uint8Array.from(atob('\(data.base64EncodedString())'), function(c) { return c.charCodeAt(0); });
-            var file = new File([bytes], \(nameLiteral), { type: 'application/octet-stream' });
-            var attempts = 0;
-            (function tryImport() {
-                attempts++;
-                var editor = window.E && typeof window.E.getEditor === 'function' ? window.E.getEditor() : null;
-                if (editor && typeof editor.importFile === 'function') {
-                    console.log('[Calliope iOS] importing file after ' + attempts + ' attempts');
-                    editor.importFile(file);
-                } else if (attempts < 60) {
-                    setTimeout(tryImport, 500);
-                } else {
-                    console.error('[Calliope iOS] MakeCode editor not found, could not import the file');
-                }
-            })();
-        })();
-        """
     }
 }
 

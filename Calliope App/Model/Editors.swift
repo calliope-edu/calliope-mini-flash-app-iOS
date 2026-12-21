@@ -18,11 +18,17 @@ protocol Editor {
     func isBackNavigation(_ request: URLRequest) -> Bool
     func allowNavigation(_ request: URLRequest) -> Bool
     func getNavigationTargetViewForRequest(_ request: URLRequest) -> NavigationTargetView
+    /// JavaScript that opens the file in the loaded editor, nil if the editor cannot open files
+    func importFileScript(data: Data, name: String) -> String?
 }
 
 extension Editor {
     func allowNavigation(_ request: URLRequest) -> Bool {
         return true
+    }
+
+    func importFileScript(data: Data, name: String) -> String? {
+        return nil
     }
 
     func getNavigationTargetViewForRequest(_ request: URLRequest) -> NavigationTargetView {
@@ -73,6 +79,10 @@ final class MakeCode: Editor {
 
     func isBackNavigation(_ request: URLRequest) -> Bool {
         return request.url?.host?.matches(regex: "^calliope.cc").count ?? 0 > 0
+    }
+
+    func importFileScript(data: Data, name: String) -> String? {
+        return MakeCodeFileImport.script(data: data, name: name)
     }
 }
 
@@ -142,7 +152,34 @@ final class MicroPython: Editor {
     func isBackNavigation(_ request: URLRequest) -> Bool {
         return false
     }
-    
+
+    // The Python editor has no global to import with, so this picks the file in the hidden input behind its Open button, which ends in the same load as a drop.
+    // The input only exists once the editor has rendered, which can be after didFinish.
+    func importFileScript(data: Data, name: String) -> String? {
+        let nameLiteral = (try? String(data: JSONEncoder().encode(name), encoding: .utf8)) ?? "\"program.hex\""
+        return """
+        (function() {
+            var bytes = Uint8Array.from(atob('\(data.base64EncodedString())'), function(c) { return c.charCodeAt(0); });
+            var file = new File([bytes], \(nameLiteral), { type: 'application/octet-stream' });
+            var attempts = 0;
+            (function tryImport() {
+                attempts++;
+                var input = document.querySelector('input[type="file"][data-testid="open-input"]');
+                if (input) {
+                    console.log('[Calliope iOS] importing file after ' + attempts + ' attempts');
+                    var transfer = new DataTransfer();
+                    transfer.items.add(file);
+                    input.files = transfer.files;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                } else if (attempts < 60) {
+                    setTimeout(tryImport, 500);
+                } else {
+                    console.error('[Calliope iOS] Python editor open input not found, could not import the file');
+                }
+            })();
+        })();
+        """
+    }
 }
 
 /// Resolves the routes of the configured Calliope Campus deployment.
@@ -296,6 +333,10 @@ final class ArcadeEditor: Editor {
         // Keine automatische Zurück-Navigation
         return false
     }
+
+    func importFileScript(data: Data, name: String) -> String? {
+        return MakeCodeFileImport.script(data: data, name: name)
+    }
     
     func allowNavigation(_ request: URLRequest) -> Bool {
         return true
@@ -313,6 +354,34 @@ final class ArcadeEditor: Editor {
         }
         
         return NavigationTargetView.externalWebView
+    }
+}
+
+// Arcade is a MakeCode editor too, so both import files the same way
+enum MakeCodeFileImport {
+
+    // MakeCode's import dialog and drag-and-drop both end in importFile; window.E is set once the editor has rendered, which can be after didFinish.
+    static func script(data: Data, name: String) -> String {
+        let nameLiteral = (try? String(data: JSONEncoder().encode(name), encoding: .utf8)) ?? "\"program.hex\""
+        return """
+        (function() {
+            var bytes = Uint8Array.from(atob('\(data.base64EncodedString())'), function(c) { return c.charCodeAt(0); });
+            var file = new File([bytes], \(nameLiteral), { type: 'application/octet-stream' });
+            var attempts = 0;
+            (function tryImport() {
+                attempts++;
+                var editor = window.E && typeof window.E.getEditor === 'function' ? window.E.getEditor() : null;
+                if (editor && typeof editor.importFile === 'function') {
+                    console.log('[Calliope iOS] importing file after ' + attempts + ' attempts');
+                    editor.importFile(file);
+                } else if (attempts < 60) {
+                    setTimeout(tryImport, 500);
+                } else {
+                    console.error('[Calliope iOS] MakeCode editor not found, could not import the file');
+                }
+            })();
+        })();
+        """
     }
 }
 

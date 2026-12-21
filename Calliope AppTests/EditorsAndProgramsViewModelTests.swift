@@ -93,6 +93,7 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
 
         viewModel.openFile(result: .success(file))
         XCTAssertNil(openAction(in: "Arcade", of: viewModel))
+        XCTAssertNil(openAction(in: "MicroPython", of: viewModel))
         try XCTUnwrap(openAction(in: "MakeCode", of: viewModel)).execute()
 
         XCTAssertEqual(coordinator.selectedTab, 1)
@@ -108,6 +109,7 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
 
         viewModel.openFile(result: .success(file))
         XCTAssertNil(openAction(in: "MakeCode", of: viewModel))
+        XCTAssertNil(openAction(in: "MicroPython", of: viewModel))
         try XCTUnwrap(openAction(in: "Arcade", of: viewModel)).execute()
 
         XCTAssertEqual(coordinator.selectedTab, 1)
@@ -117,14 +119,34 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         try assertIsCopy(copy, of: file)
     }
 
-    func testFilesWithoutAnEmbeddedProjectCannotBeOpenedInAnEditor() {
+    func testOpeningAFileInMicroPythonNavigatesToMicroPythonWithACopyOfTheFile() throws {
+        let file = HexFixture.microPython.url
         let viewModel = makeViewModel()
 
-        viewModel.openFile(result: .success(HexFixture.microPython.url))
+        viewModel.openFile(result: .success(file))
+        XCTAssertNil(openAction(in: "MakeCode", of: viewModel))
+        XCTAssertNil(openAction(in: "Arcade", of: viewModel))
+        try XCTUnwrap(openAction(in: "MicroPython", of: viewModel)).execute()
+
+        XCTAssertEqual(coordinator.selectedTab, 1)
+        guard case .microPythonWithFile(let copy) = coordinator.pendingEditorsRoute else {
+            return XCTFail("Expected MicroPython with a file, got \(String(describing: coordinator.pendingEditorsRoute))")
+        }
+        try assertIsCopy(copy, of: file)
+    }
+
+    func testFilesWithoutAnEmbeddedProjectCannotBeOpenedInAnEditor() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).hex")
+        try ":020000040000FA\n:00000001FF\n".write(to: file, atomically: true, encoding: .utf8)
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        let viewModel = makeViewModel()
+
+        viewModel.openFile(result: .success(file))
 
         XCTAssertNotNil(viewModel.alert)
         XCTAssertNil(openAction(in: "MakeCode", of: viewModel))
         XCTAssertNil(openAction(in: "Arcade", of: viewModel))
+        XCTAssertNil(openAction(in: "MicroPython", of: viewModel))
     }
 
     // MARK: - Helpers

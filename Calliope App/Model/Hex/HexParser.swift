@@ -123,6 +123,33 @@ struct HexParser {
         return (try? JSONDecoder().decode(MakeCodeSourceMeta.self, from: Data(meta)))?.pxtTarget
     }
 
+    // MARK: - MicroPython Source
+
+    // A MicroPython program is a main.py in the MicroPython filesystem, which MicroPython runs on boot:
+    // https://github.com/bbcmicrobit/micropython/blob/359fd6bffd6d57bed3a11b1acb2ebb0f9f9494c8/source/microbit/main.cpp#L185-L189
+    // The filesystem is made of 128 byte chunks; a file starts with 0xFE, the end offset, the name length and the name:
+    // https://github.com/bbcmicrobit/micropython/blob/359fd6bffd6d57bed3a11b1acb2ebb0f9f9494c8/inc/microbit/filesystem.h#L67-L92
+    // The filesystem starts on a flash page, so chunks start at multiples of 128. The Python editor reads files the same way:
+    // https://github.com/microbit-foundation/microbit-fs/blob/c5889428745706412428e4179eec1ae4abdaff89/src/micropython-fs-builder.ts#L505-L530
+    private static let microPythonChunkSize: UInt32 = 128
+    private static let microPythonFileStart: UInt8 = 0xFE
+    private static let microPythonMainFile = Data("main.py".utf8)
+
+    // Whether the MicroPython filesystem in the hex contains a main.py, which the Python editor imports
+    func hasMicroPythonProgram() -> Bool {
+        var found = false
+        parse { address, data, _, _ in
+            guard !found, address % Self.microPythonChunkSize == 0,
+                  data.count >= 3 + Self.microPythonMainFile.count,
+                  data[data.startIndex] == Self.microPythonFileStart,
+                  data[data.startIndex + 2] == Self.microPythonMainFile.count else {
+                return
+            }
+            found = data.dropFirst(3).prefix(Self.microPythonMainFile.count) == Self.microPythonMainFile
+        }
+        return found
+    }
+
     // MARK: - Hex Parsing
 
     /// Parses hex file and calls handler for each data entry
