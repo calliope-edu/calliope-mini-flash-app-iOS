@@ -13,6 +13,8 @@ enum HexFixture: String {
     case makeCodeV3 = "makecode_v3"
     case arcade
     case microPython = "micropython"
+    case nepoV12 = "nepo_v12"
+    case nepoV3 = "nepo_v3"
 
     var url: URL {
         guard let url = Bundle(for: BundleToken.self).url(forResource: rawValue, withExtension: "hex") else {

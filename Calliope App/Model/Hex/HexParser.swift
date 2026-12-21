@@ -135,11 +135,12 @@ struct HexParser {
     private static let microPythonFileStart: UInt8 = 0xFE
     private static let microPythonMainFile = Data("main.py".utf8)
 
-    // Whether the MicroPython filesystem in the hex contains a main.py, which the Python editor imports
+    // Whether the MicroPython filesystem in the hex contains a main.py, which the Python editor imports.
+    // Open Roberta hex files for the Calliope mini 3 contain a main.py too, but they are not Universal Hex files and the Python editor's are.
     func hasMicroPythonProgram() -> Bool {
         var found = false
-        parse { address, data, _, _ in
-            guard !found, address % Self.microPythonChunkSize == 0,
+        parse { address, data, _, isUniversal in
+            guard !found, isUniversal, address % Self.microPythonChunkSize == 0,
                   data.count >= 3 + Self.microPythonMainFile.count,
                   data[data.startIndex] == Self.microPythonFileStart,
                   data[data.startIndex + 2] == Self.microPythonMainFile.count else {

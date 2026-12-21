@@ -149,6 +149,19 @@ final class EditorsAndProgramsViewModelTests: XCTestCase {
         XCTAssertNil(openAction(in: "MicroPython", of: viewModel))
     }
 
+    func testOpenRobertaProgramsCannotBeOpenedInAnEditor() {
+        for fixture in [HexFixture.nepoV12, .nepoV3] {
+            let viewModel = makeViewModel()
+
+            viewModel.openFile(result: .success(fixture.url))
+
+            XCTAssertNotNil(viewModel.alert, fixture.rawValue)
+            XCTAssertNil(openAction(in: "MakeCode", of: viewModel), fixture.rawValue)
+            XCTAssertNil(openAction(in: "Arcade", of: viewModel), fixture.rawValue)
+            XCTAssertNil(openAction(in: "MicroPython", of: viewModel), fixture.rawValue)
+        }
+    }
+
     // MARK: - Helpers
 
     private func openAction(in editorName: String, of viewModel: EditorsAndProgramsViewModel) -> StandardAlertAction? {

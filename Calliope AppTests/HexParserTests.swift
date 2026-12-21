@@ -47,6 +47,12 @@ final class HexParserTests: XCTestCase {
         XCTAssertFalse(HexParser(url: HexFixture.arcade.url).hasMicroPythonProgram())
     }
 
+    func testHasNoMicroPythonProgramForOpenRobertaPrograms() {
+        XCTAssertFalse(HexParser(url: HexFixture.nepoV12.url).hasMicroPythonProgram())
+        // Has a main.py, but in a plain Intel Hex the Python editor cannot read
+        XCTAssertFalse(HexParser(url: HexFixture.nepoV3.url).hasMicroPythonProgram())
+    }
+
     func testHasNoMicroPythonProgramWithoutMainPy() throws {
         let contents = try String(contentsOf: HexFixture.microPython.url, encoding: .utf8)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).hex")
