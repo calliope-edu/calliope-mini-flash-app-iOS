@@ -580,7 +580,7 @@ final class EditorWebView: UIView {
         showLoading()
 
         updateScrollEnabled()
-        webView!.configuration.applicationNameForUserAgent = editor is BlocksMiniEditor ? "Scrub" : nil
+        webView!.configuration.applicationNameForUserAgent = nil
         webView!.customUserAgent = iPadEditorUserAgent
 
         var request = URLRequest(url: editor.url!)
@@ -1030,7 +1030,6 @@ extension EditorWebView {
     // iPadOS 13+ reports itself as a desktop Mac, so the editors would show their desktop UI; Campus handles the real iPad user agent.
     private var iPadEditorUserAgent: String? {
         guard traitCollection.userInterfaceIdiom == .pad,
-              !(editor is BlocksMiniEditor),
               !(editor is CampusBridgedEditor) else {
             return nil
         }

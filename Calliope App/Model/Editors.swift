@@ -36,24 +36,6 @@ extension Editor {
     }
 }
 
-final class BlocksMiniEditor: Editor {
-    public let name = "Calliope mini Blocks Editor"
-    public let url: URL?
-
-    init(url: URL?) {
-        self.url = url
-    }
-
-    func download(_ request: URLRequest) -> EditorDownload? {
-        Logger.editor.debug("Blocks Editor does not download a file, but communicates directly with the mini")
-        return nil
-    }
-    
-    func isBackNavigation(_ request: URLRequest) -> Bool {
-        return false
-    }
-}
-
 final class MakeCode: Editor {
     public let name = "MakeCode"
     public let url: URL?
