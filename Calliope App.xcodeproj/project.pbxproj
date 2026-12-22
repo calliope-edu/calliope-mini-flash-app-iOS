@@ -8,8 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		1F0DF42AE360D626C22B07CC /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9F99A3887E27CA071FDC4D19 /* Foundation.framework */; };
-		604938BE2E1BAF6C008BCE40 /* DummyModules in Frameworks */ = {isa = PBXBuildFile; productRef = 604938BD2E1BAF6C008BCE40 /* DummyModules */; };
-		604938C02E1BAF6C008BCE40 /* ScratchLinkKit in Frameworks */ = {isa = PBXBuildFile; productRef = 604938BF2E1BAF6C008BCE40 /* ScratchLinkKit */; };
 		8823E37DD10F45F839AD2121 /* Pods_Calliope_AppTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C08714ABB55868EBB7300B55 /* Pods_Calliope_AppTests.framework */; };
 		B16DD0D6E28647BDAC9EA8CB /* Pods_Calliope_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B15F9E6DE42C49A76EC47B /* Pods_Calliope_App.framework */; };
 /* End PBXBuildFile section */
@@ -29,7 +27,6 @@
 		36B15F9E6DE42C49A76EC47B /* Pods_Calliope_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Calliope_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		3849EA7340C0FAB5DB1A4000 /* Pods-Calliope App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Calliope App.debug.xcconfig"; path = "Target Support Files/Pods-Calliope App/Pods-Calliope App.debug.xcconfig"; sourceTree = "<group>"; };
 		394E26993699A879C976DAFE /* Pods-Calliope AppTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Calliope AppTests.debug.xcconfig"; path = "Target Support Files/Pods-Calliope AppTests/Pods-Calliope AppTests.debug.xcconfig"; sourceTree = "<group>"; };
-		604938B42E1BAF1D008BCE40 /* ScratchLinkKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = ScratchLinkKit; sourceTree = "<group>"; };
 		7C89FDCADE4B0E20C4BB76D8 /* Pods-Calliope AppTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Calliope AppTests.release.xcconfig"; path = "Target Support Files/Pods-Calliope AppTests/Pods-Calliope AppTests.release.xcconfig"; sourceTree = "<group>"; };
 		9F99A3887E27CA071FDC4D19 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		BD1AFC4008F992EADC1C557D /* Pods-Calliope App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Calliope App.release.xcconfig"; path = "Target Support Files/Pods-Calliope App/Pods-Calliope App.release.xcconfig"; sourceTree = "<group>"; };
@@ -69,8 +66,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				B16DD0D6E28647BDAC9EA8CB /* Pods_Calliope_App.framework in Frameworks */,
-				604938C02E1BAF6C008BCE40 /* ScratchLinkKit in Frameworks */,
-				604938BE2E1BAF6C008BCE40 /* DummyModules in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -91,7 +86,6 @@
 			isa = PBXGroup;
 			children = (
 				D27C149EB4184041A986ECD9 /* Calliope App */,
-				604938B32E1BAF16008BCE40 /* Packages */,
 				2F61450D22BF75DE001C2734 /* Products */,
 				5764819361F6510AB656C448 /* Pods */,
 				2521C112B48B4BBD7252C3D2 /* Frameworks */,
@@ -117,14 +111,6 @@
 				394E26993699A879C976DAFE /* Pods-Calliope AppTests.debug.xcconfig */,
 			);
 			path = Pods;
-			sourceTree = "<group>";
-		};
-		604938B32E1BAF16008BCE40 /* Packages */ = {
-			isa = PBXGroup;
-			children = (
-				604938B42E1BAF1D008BCE40 /* ScratchLinkKit */,
-			);
-			path = Packages;
 			sourceTree = "<group>";
 		};
 		87C153F291D9538CEE2047EE /* iOS */ = {
@@ -320,9 +306,6 @@
 				es_AR,
 			);
 			mainGroup = 2F61450322BF75DE001C2734;
-			packageReferences = (
-				604938BC2E1BAF6C008BCE40 /* XCLocalSwiftPackageReference "Packages/ScratchLinkKit" */,
-			);
 			productRefGroup = 2F61450D22BF75DE001C2734 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -694,24 +677,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCLocalSwiftPackageReference section */
-		604938BC2E1BAF6C008BCE40 /* XCLocalSwiftPackageReference "Packages/ScratchLinkKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/ScratchLinkKit;
-		};
-/* End XCLocalSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		604938BD2E1BAF6C008BCE40 /* DummyModules */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = DummyModules;
-		};
-		604938BF2E1BAF6C008BCE40 /* ScratchLinkKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = ScratchLinkKit;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 2F61450422BF75DE001C2734 /* Project object */;
 }

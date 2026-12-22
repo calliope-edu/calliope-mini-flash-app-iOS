@@ -7,7 +7,6 @@
 //
 
 import Foundation
-import ScratchLinkKit
 import SwiftUI
 import WebKit
 import os
@@ -414,8 +413,6 @@ final class EditorWebView: UIView {
         FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
     }
 
-    private let scratchLink = ScratchLink()
-
     let filenameQuery = "document.querySelector('input#fileNameInput2').value"
 
     init(
@@ -447,8 +444,7 @@ final class EditorWebView: UIView {
     private func setupWebViewAndLoad(editor: Editor) {
         let isCampus = editor is CampusEditor
         webView = setupWebView(nativeBridgeEditor: editor as? CampusBridgedEditor, background: isCampus ? .campusBackground : nil)
-        scratchLink.setup(webView: webView!)
-        scratchLink.delegate = self
+        webView?.configuration.preferences.javaScriptCanOpenWindowsAutomatically = true //TODO: Is this necessary?
         // KVO on url also catches the Campus SPA's pushState navigations, which skip the navigation delegate.
         urlObservation = webView?.observe(\.url) { [weak self] _, _ in
             self?.updateScrollEnabled()
@@ -579,7 +575,6 @@ final class EditorWebView: UIView {
         showLoading()
 
         updateScrollEnabled()
-        webView!.configuration.applicationNameForUserAgent = nil
         webView!.customUserAgent = iPadEditorUserAgent
 
         var request = URLRequest(url: editor.url!)
@@ -675,7 +670,6 @@ extension EditorWebView: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation) {
         hideLoading()
-        handlePossibleEditorChanges()
         openPendingFile()
     }
 
@@ -952,79 +946,7 @@ extension EditorWebView: UIDocumentPickerDelegate {
     }
 }
 
-extension EditorWebView: ScratchLinkDelegate {
-
-    func canStartSession(type: ScratchLinkKit.SessionType) -> Bool {
-        Logger.editor.debug("Call to 'canStartSession'")
-        return true
-    }
-
-    func didStartSession(type: ScratchLinkKit.SessionType) {
-        Logger.editor.debug("Call to 'didStartSession'")
-    }
-
-    func didFailStartingSession(type: ScratchLinkKit.SessionType, error: ScratchLinkKit.SessionError) {
-        Logger.editor.debug("Call to 'didFailStartingSession'")
-    }
-
-}
-
 extension EditorWebView {
-    // MARK: Handle possible editor change (i.e. Scratch Based with own BLE connection)
-
-    private func handlePossibleEditorChanges() {
-        // Campus is Scratch-based (it loads the scratch-link extension script),
-        // but it does NOT drive BLE through ScratchLink — it goes through the
-        // native-proxy bridge, which reads the app's own usageReadyCalliope.
-        // Running the scratch branch here would call suspendBluetooth() and
-        // tear down exactly the connection the bridge needs (plus set
-        // isInBackground, which suppresses the app's auto-reconnect), so the
-        // editor came up disconnected until the user hit the connect icon.
-        // Skipping is safe: the non-scratch branch would only re-apply the
-        // user-agent values viewDidLoad already set for Campus.
-        //
-        // This matters most for the campus /blocks flavour: it IS a scratch
-        // editor by the probe's definition (the scratch-link script tag is
-        // present), so without widening this gate to every CampusBridgedEditor
-        // it would take the scratch branch and drop the very BLE connection the
-        // bridge is built on.
-        if editor is CampusBridgedEditor {
-            return
-        }
-        determineIfScratchBasedEditor() { self.switchEditorImperatives($0)}
-    }
-
-    private func determineIfScratchBasedEditor(completion: @escaping (Bool) -> Void) {
-        guard webView != nil else {
-            Logger.editor.error("WebView is nil. This should not happen.")
-            return
-        }
-        let condition = "document.getElementById('scratch-link-extension-script') != null"
-
-        webView!.evaluateJavaScript(condition) { (result, error) in
-            let isScratchEditor = result as? Bool ?? false
-            completion(isScratchEditor)
-        }
-    }
-
-    private func switchEditorImperatives(_ isScratchEditor: Bool) {
-        guard webView != nil else {
-            Logger.editor.error("WebView is nil. This should not happen.")
-            return
-        }
-        if isScratchEditor {
-            Logger.editor.debug("Switching editor imperatives to handle scratch based editor")
-            connection.suspendBluetooth()
-            self.webView!.customUserAgent = nil
-            self.webView!.configuration.applicationNameForUserAgent = "Scrub"
-            return
-        }
-
-        Logger.editor.debug("Switching editor imperatives to handle non-scratch based editor")
-        self.webView!.configuration.applicationNameForUserAgent = nil
-        self.webView!.customUserAgent = iPadEditorUserAgent
-        connection.resumeBluetooth()
-    }
 
     // iPadOS 13+ reports itself as a desktop Mac, so the editors would show their desktop UI; Campus handles the real iPad user agent.
     private var iPadEditorUserAgent: String? {
