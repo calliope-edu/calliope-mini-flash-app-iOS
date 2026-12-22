@@ -588,13 +588,6 @@ final class EditorWebView: UIView {
         webView?.scrollView.isScrollEnabled = !isInCampusRoom
     }
 
-    override func willMove(toWindow newWindow: UIWindow?) {
-        super.willMove(toWindow: newWindow)
-        guard newWindow == nil else { return }
-
-        connection.resumeBluetooth()
-    }
-
     func removeNativeBridge() {
         // WKUserContentController retains script-message handlers strongly.
         if proxyMessageHandler != nil {

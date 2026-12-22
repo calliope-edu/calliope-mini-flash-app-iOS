@@ -61,19 +61,6 @@ final class DeviceConnectionServiceTests: XCTestCase {
         XCTAssertEqual(discovery.startDiscoveryCount, starts + 1)
     }
 
-    func testSuspendedBluetoothIgnoresDevicesUntilResumed() {
-        select(nameA)
-        let device = FakeDiscoveredDevice(name: nameA)
-
-        service.suspendBluetooth()
-        discovery.discover(device)
-        XCTAssertTrue(discovery.connectRequests.isEmpty)
-
-        service.resumeBluetooth()
-        XCTAssertFalse(discovery.isInBackground)
-        XCTAssertEqual(discovery.connectRequests, [device])
-    }
-
     // MARK: - Connecting by matrix
 
     func testDeviceMatchingTheSelectedMatrixIsConnected() {

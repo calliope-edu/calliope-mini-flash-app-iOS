@@ -33,8 +33,6 @@ final class FakeDeviceConnection: DeviceConnectionService {
     func start() {}
     func enterForeground() {}
     func enterBackground() {}
-    func suspendBluetooth() {}
-    func resumeBluetooth() {}
     func reconnect(preferredName: String?) {}
     func setDfuMode(_ enabled: Bool) {}
     func disconnectForReboot() {}

@@ -142,19 +142,6 @@ final class CalliopeConnectionService: ConnectionControl, CalliopeDiscoveryConte
         connector.stopCalliopeDiscovery()
     }
 
-    func suspendBluetooth() {
-        connector.updateBlock = {}
-        connector.isInBackground = true
-        connector.stopCalliopeDiscovery()
-        connector.disconnectFromCalliope()
-    }
-
-    func resumeBluetooth() {
-        connector.updateBlock = updateDiscoveryState
-        connector.isInBackground = false
-        connect()
-    }
-
     // MARK: - Selecting a device
 
     func select(matrix: [[Bool]]) {

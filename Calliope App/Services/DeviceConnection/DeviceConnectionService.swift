@@ -23,8 +23,6 @@ protocol DeviceConnectionService: AnyObject {
     func start()
     func enterForeground()
     func enterBackground()
-    func suspendBluetooth()
-    func resumeBluetooth()
     func reconnect(preferredName: String?)
     func setDfuMode(_ enabled: Bool)
     func disconnectForReboot()
@@ -63,8 +61,6 @@ final class PreviewDeviceConnectionService: ConnectionControl {
     func start() {}
     func enterForeground() {}
     func enterBackground() {}
-    func suspendBluetooth() {}
-    func resumeBluetooth() {}
     func reconnect(preferredName: String?) {}
     func setDfuMode(_ enabled: Bool) {}
     func disconnectForReboot() {}
