@@ -34,6 +34,13 @@ final class AppDependencies {
         flashService = FlashService(connection: connection)
         documentStorage = FileDocumentStorage()
         newsService = RemoteNewsService(settings: settings)
-        connection.start()
+        // Hosted tests run inside the app; its auto-reconnect would compete with hardware tests for the mini.
+        if !Self.isHostingTests {
+            connection.start()
+        }
+    }
+
+    private static var isHostingTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 }
