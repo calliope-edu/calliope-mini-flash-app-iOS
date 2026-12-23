@@ -76,9 +76,9 @@ struct RootTabView: View {
         .modifier(AlertModifier(alert: matrixConnectionViewModel.alertBinding))
         .modifier(AlertModifier(alert: rootAlertPublisher.alertBinding))
         .modifier(AlertModifier(alert: uploadViewModel.alertBinding))
-        .sheet(isPresented: $uploadViewModel.isSharingLog) {
-            ActivityView(items: [LogNotify.recentLog])
-        }
+        #if DEBUG
+        .modifier(ShareLogOnShake())
+        #endif
         .environmentObject(uploadViewModel)
         .environment(\.deviceConnection, dependencies.connection)
         .environment(\.documentStorage, dependencies.documentStorage)

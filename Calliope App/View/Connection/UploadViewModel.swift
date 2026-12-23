@@ -27,7 +27,6 @@ final class UploadViewModel: ObservableObject {
     @Published private(set) var transferResult: TransferResult?
 
     @Published var alert: AppAlert?
-    @Published var isSharingLog = false
     var alertBinding: Binding<AppAlert?> {
         Binding(
             get: { self.alert },
@@ -259,8 +258,7 @@ final class UploadViewModel: ObservableObject {
         case .dfu:
             if usesExportPicker {
                 alert = .usbTransferFailed(
-                    message: NSLocalizedString("The file could not be transferred. Unplug the Calliope mini and plug it in again before you transfer the next program.", comment: ""),
-                    shareLog: { [weak self] in self?.isSharingLog = true }
+                    message: NSLocalizedString("The file could not be transferred. Unplug the Calliope mini and plug it in again before you transfer the next program.", comment: "")
                 )
             } else if isUSB {
                 alert = .usbUploadFailed()
@@ -269,8 +267,7 @@ final class UploadViewModel: ObservableObject {
             }
         case .transferRejected:
             alert = .usbTransferFailed(
-                message: NSLocalizedString("There was an error transferring the file. Please try again. If the error persists, unplug the data cable and plug it back in.", comment: ""),
-                shareLog: { [weak self] in self?.isSharingLog = true }
+                message: NSLocalizedString("There was an error transferring the file. Please try again. If the error persists, unplug the data cable and plug it back in.", comment: "")
             )
         }
     }

@@ -3,7 +3,7 @@ import os
 
 // Levels: debug = per packet/block or repeated state, info = milestones, notice = session events (connect, flash done), error = failures.
 extension Logger {
-    private static let subsystem = Bundle.main.bundleIdentifier ?? "cc.calliope.ios.flash"
+    static let subsystem = Bundle.main.bundleIdentifier ?? "cc.calliope.ios.flash"
 
     static let app = Logger(subsystem: subsystem, category: "App")
     static let ble = Logger(subsystem: subsystem, category: "BLE")
