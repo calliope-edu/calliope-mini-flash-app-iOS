@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum NavigationTargetView {
     case externalWebView, internalWebView
@@ -38,7 +39,7 @@ final class BlocksMiniEditor: Editor {
     }
 
     func download(_ request: URLRequest) -> EditorDownload? {
-        LogNotify.log("Blocks Editor does not download a file, but communicates directly with the mini")
+        Logger.editor.debug("Blocks Editor does not download a file, but communicates directly with the mini")
         return nil
     }
     
@@ -56,7 +57,6 @@ final class MakeCode: Editor {
     }
 
     func download(_ request: URLRequest) -> EditorDownload? {
-//        LogNotify.log("\(request)")
         guard let s = request.url?.absoluteString, s.matches(regex: "^([^:]*://)?data:application/octet-streamng").count == 1, let url = URL(string: s) else {
             guard
                 let s = request.url?.absoluteString,
@@ -135,7 +135,7 @@ final class MicroPython: Editor {
 
     
     func download(_ request: URLRequest) -> EditorDownload? {
-        LogNotify.log("MicroPython uses different path and this should not have been called")
+        Logger.editor.error("MicroPython uses different path and this should not have been called")
         return nil
     }
     
@@ -263,7 +263,7 @@ final class ArcadeEditor: Editor {
         // Arcade Base64 Format (data:undefined;base64,...)
         if s.matches(regex: "^([^:]*://)?data:undefined;base64,").count == 1,
            let url = URL(string: s) {
-            LogNotify.log("ArcadeEditor: Matched undefined;base64 format!")
+            Logger.editor.debug("ArcadeEditor: Matched undefined;base64 format!")
             return EditorDownload(name: "arcade-" + UUID().uuidString, url: url, isHex: true)
         }
         

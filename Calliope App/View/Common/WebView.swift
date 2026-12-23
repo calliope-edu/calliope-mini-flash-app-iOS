@@ -9,6 +9,7 @@
 import Foundation
 import SwiftUI
 import WebKit
+import os
 
 struct WebView: UIViewRepresentable {
     @State var url: URL?
@@ -86,7 +87,7 @@ final class WebViewContainer: UIView {
         #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
-            LogNotify.log("Inspection of the webview is enabled in debug mode", level: LogNotify.LEVEL.DEBUG)
+            Logger.editor.debug("Inspection of the webview is enabled in debug mode")
         }
         #endif
         insertSubview(webView, at: 0)

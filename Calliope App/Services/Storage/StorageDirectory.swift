@@ -7,6 +7,7 @@
 
 import Foundation
 import UIKit
+import os
 
 final class StorageDirectory {
 
@@ -25,9 +26,9 @@ final class StorageDirectory {
         DispatchQueue.global(qos: .utility).async { [self] in
             do {
                 let dir = try documentsDirectory()
-                LogNotify.log("Storage initialized: \(dir.path)")
+                Logger.app.debug("Storage initialized: \(dir.path, privacy: .public)")
             } catch {
-                LogNotify.log("Storage initialization failed: \(error)")
+                Logger.app.error("Storage initialization failed: \(error, privacy: .public)")
             }
         }
     }
@@ -92,12 +93,12 @@ final class StorageDirectory {
             if !fm.fileExists(atPath: icloudDocs.path) {
                 try fm.createDirectory(at: icloudDocs, withIntermediateDirectories: true)
             }
-            LogNotify.log("Shared iPad - storing programs in iCloud container")
+            Logger.app.info("Shared iPad - storing programs in iCloud container")
             return icloudDocs
         }
 
         if UIDevice.current.isSharedIPad {
-            LogNotify.log("Shared iPad but iCloud container unavailable - falling back to local Documents")
+            Logger.app.notice("Shared iPad but iCloud container unavailable - falling back to local Documents")
         }
         return try fm.url(
             for: .documentDirectory,

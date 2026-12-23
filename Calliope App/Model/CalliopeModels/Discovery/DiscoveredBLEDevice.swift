@@ -7,6 +7,7 @@
 
 import CoreBluetooth
 import UIKit
+import os
 
 class DiscoveredBLEDevice: DiscoveredDevice {
 
@@ -42,9 +43,7 @@ class DiscoveredBLEDevice: DiscoveredDevice {
 
         guard error == nil else {
 
-            LogNotify.log("Error discovering services \(error!)")
-
-            LogNotify.log(error!.localizedDescription)
+            Logger.ble.error("Error discovering services: \(error!.localizedDescription, privacy: .public)")
             state = .wrongMode
             return
         }
@@ -55,7 +54,7 @@ class DiscoveredBLEDevice: DiscoveredDevice {
                 return $0.uuid
             })
 
-        LogNotify.log("Did discover services \(services)")
+        Logger.ble.debug("Did discover services \(services, privacy: .public)")
 
         let discoveredServiceUUIDs = uuidSet
         discoveredServices = Set(
@@ -76,8 +75,7 @@ class DiscoveredBLEDevice: DiscoveredDevice {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
 
         guard error == nil else {
-            LogNotify.log("Error discovering characteristics \(error!)")
-            LogNotify.log(error!.localizedDescription)
+            Logger.ble.error("Error discovering characteristics: \(error!.localizedDescription, privacy: .public)")
             state = .wrongMode
             return
         }
@@ -89,20 +87,20 @@ class DiscoveredBLEDevice: DiscoveredDevice {
             })
         serviceToDiscoveredCharacteristicsMap[service.uuid] = uuidSet
 
-        LogNotify.log("Did discover characteristics \(uuidSet)")
+        Logger.ble.debug("Did discover characteristics \(uuidSet, privacy: .public)")
 
         // Only continue once every discovered service has at least been checked for characteristics
         servicesWithUndiscoveredCharacteristics.remove(service.uuid)
 
         if servicesWithUndiscoveredCharacteristics.isEmpty {
 
-            LogNotify.log("Did discover characteristics for all discovered services")
+            Logger.ble.debug("Did discover characteristics for all discovered services")
 
             // 1. Versuche zuerst einen flashbaren Calliope zu finden (V1/V2 oder V3 im DFU Mode)
             if let validBLECalliope = FlashableCalliopeFactory.getFlashableCalliopeForBLEDevice(device: self) {
                 
                 if let rebootingCalliope = rebootingCalliope, type(of: rebootingCalliope) === type(of: validBLECalliope) {
-                    LogNotify.log("Choose rebooting calliope for use")
+                    Logger.ble.info("Choose rebooting calliope for use")
                     usageReadyCalliope = rebootingCalliope
                 } else {
                     usageReadyCalliope = validBLECalliope
@@ -117,16 +115,16 @@ class DiscoveredBLEDevice: DiscoveredDevice {
             // 2. NEU: Fallback für Calliope V3 im Application Mode
             //    Prüfe ob dies ein V3 sein könnte (hat Partial Flashing Service aber kein DFU)
             if let connectedV3 = createConnectedCalliopeV3() {
-                LogNotify.log("Created ConnectedCalliopeV3 - Calliope V3 is in Application Mode")
+                Logger.ble.info("Created ConnectedCalliopeV3 - Calliope V3 is in Application Mode")
                 
                 // Wenn wir von einem DFU kommen, übernehme den alten Calliope-Zustand
                 if let rebootingCalliope = rebootingCalliope as? ConnectedCalliopeV3 {
-                    LogNotify.log("Preserving state from rebooting ConnectedCalliopeV3")
+                    Logger.ble.info("Preserving state from rebooting ConnectedCalliopeV3")
                     usageReadyCalliope = rebootingCalliope
                     self.peripheral.delegate = rebootingCalliope
                 } else if let rebootingCalliope = rebootingCalliope as? CalliopeV3 {
                     // Wir hatten einen CalliopeV3 (DFU Mode) und sind jetzt im Application Mode
-                    LogNotify.log("Transitioned from CalliopeV3 (DFU) to ConnectedCalliopeV3 (Application)")
+                    Logger.ble.info("Transitioned from CalliopeV3 (DFU) to ConnectedCalliopeV3 (Application)")
                     usageReadyCalliope = connectedV3
                     self.peripheral.delegate = connectedV3
                 } else {
@@ -141,7 +139,7 @@ class DiscoveredBLEDevice: DiscoveredDevice {
             }
             
             // 3. Weder DFU-fähig noch V3 Application Mode - falscher Modus
-            LogNotify.log("Could not create any Calliope type - wrong mode")
+            Logger.ble.error("Could not create any Calliope type - wrong mode")
             state = .wrongMode
         }
     }
@@ -163,7 +161,7 @@ class DiscoveredBLEDevice: DiscoveredDevice {
         // V3 Application Mode: Hat Partial Flashing, aber kein DFU
         // ODER: Hat gar keine DFU Services (könnte auch V3 sein)
         if hasPartialFlashing && !hasSecureDFU && !hasLegacyDFU {
-            LogNotify.log("Detected Calliope V3 in Application Mode (has Partial Flashing, no DFU)")
+            Logger.ble.info("Detected Calliope V3 in Application Mode (has Partial Flashing, no DFU)")
             return ConnectedCalliopeV3(
                 peripheral: peripheral,
                 name: name,
@@ -175,7 +173,7 @@ class DiscoveredBLEDevice: DiscoveredDevice {
         
         // Wenn wir von einem Reboot kommen (rebootingCalliope existiert) und es war ein V3
         if rebootingCalliope is CalliopeV3 || rebootingCalliope is ConnectedCalliopeV3 {
-            LogNotify.log("Creating ConnectedCalliopeV3 as continuation of previous V3 session")
+            Logger.ble.info("Creating ConnectedCalliopeV3 as continuation of previous V3 session")
             return ConnectedCalliopeV3(
                 peripheral: peripheral,
                 name: name,
@@ -197,11 +195,11 @@ class DiscoveredBLEDevice: DiscoveredDevice {
 
     override func evaluateMode() {
         if let usageReadyCalliope = usageReadyCalliope, usageReadyCalliope.rebootingIntoDFUMode {
-            LogNotify.log("Calliope is Rebooting For Firmwareupgrade, do not evaluate mode")
+            Logger.ble.debug("Calliope is Rebooting For Firmwareupgrade, do not evaluate mode")
         } else if let rebootingCalliope = rebootingCalliope, rebootingCalliope.rebootingIntoDFUMode {
-            LogNotify.log("RebootingCalliope exists do not evaluate mode")
+            Logger.ble.debug("RebootingCalliope exists do not evaluate mode")
         } else {
-            LogNotify.log("Evaluating mode of calliope")
+            Logger.ble.debug("Evaluating mode of calliope")
             //service discovery
             state = .evaluateMode
             peripheral.discoverServices([] + Self.discoverableServicesUUIDs)

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import os
 
 protocol ArcadeViewModelProtocol {
     func openArcadeButtonTapped()
@@ -26,6 +27,6 @@ class ArcadeViewModel: ArcadeViewModelProtocol, ObservableObject {
 
 class PreviewArcadeViewModel: ArcadeViewModelProtocol, ObservableObject {
    func openArcadeButtonTapped() {
-       LogNotify.debug("Trying to open Arcade")
+       Logger.editor.debug("Trying to open Arcade")
     }
 }

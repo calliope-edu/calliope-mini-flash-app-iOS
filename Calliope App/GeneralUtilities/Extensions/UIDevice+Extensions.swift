@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import os
 
 extension UIDevice {
 
@@ -28,7 +29,7 @@ extension UIDevice {
     var isSharedIPad: Bool {
         if UserDefaults.standard.object(forKey: "sharedIPadOverride") != nil {
             let override = UserDefaults.standard.bool(forKey: "sharedIPadOverride")
-            LogNotify.debug("Shared iPad override was set as \(override)")
+            Logger.app.debug("Shared iPad override was set as \(override, privacy: .public)")
             return override
         }
         if let managed = UserDefaults.standard.dictionary(forKey: "com.apple.configuration.managed"),

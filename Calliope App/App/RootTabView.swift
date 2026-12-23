@@ -9,6 +9,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import os
 
 struct RootTabView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -141,7 +142,7 @@ struct RootTabView: View {
     // SwiftUI passes universal links to onOpenURL as URLs.
     private func handleOpenURL(_ url: URL) {
         if url.isFileURL, FileExtension(rawValue: url.pathExtension.lowercased()) == .hex {
-            LogNotify.log("received \(url.lastPathComponent)")
+            Logger.app.info("received \(url.lastPathComponent, privacy: .public)")
             HexFileStoreDialog.showStoreHexUI(
                 alertPublisher: rootAlertPublisher,
                 uploadViewModel: uploadViewModel,
@@ -154,7 +155,7 @@ struct RootTabView: View {
         }
 
         if url.scheme == "http" || url.scheme == "https" {
-            LogNotify.log("Received universal link: \(url.absoluteString)")
+            Logger.app.info("Received universal link: \(url.absoluteString, privacy: .public)")
             openMakeCode(url: url)
         }
     }
@@ -175,7 +176,7 @@ struct RootTabView: View {
             let originalUrl = url.absoluteString
             if let redirectedUrl = components.url {
                 url = redirectedUrl
-                LogNotify.log("Redirected development domain (\(originalUrl)) to makecode (\(url.absoluteString))")
+                Logger.app.debug("Redirected development domain (\(originalUrl, privacy: .public)) to makecode (\(url.absoluteString, privacy: .public))")
             }
         }
         #endif

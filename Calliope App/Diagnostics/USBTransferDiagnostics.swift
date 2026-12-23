@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct USBTransferDiagnostics {
 
@@ -30,7 +31,7 @@ struct USBTransferDiagnostics {
         }
         let name = USBCalliope.sanitizedDAPLinkName(from: program.lastPathComponent)
         let bytes = USBHexWriter.byteCount(of: program)
-        LogNotify.log("USB diagnostics: \(method.label) with \(program.lastPathComponent) (\(bytes) bytes) as \(name)")
+        Logger.usb.info("USB diagnostics: \(method.label, privacy: .public) with \(program.lastPathComponent, privacy: .public) (\(bytes, privacy: .public) bytes) as \(name, privacy: .public)")
 
         let outcome = await withCheckedContinuation { continuation in
             method.strategy(exportPicker: exportPicker, folderPicker: folderPicker).transfer(program, named: name, onRejected: onRejected) { outcome in
@@ -46,7 +47,7 @@ struct USBTransferDiagnostics {
         case .cancelledByUser:
             result = "Cancelled"
         }
-        LogNotify.log("USB diagnostics: \(method.label) - \(result)")
+        Logger.usb.notice("USB diagnostics: \(method.label, privacy: .public) - \(result, privacy: .public)")
         return (outcome, "\(result) (\(Self.seconds(since: start)))")
     }
 

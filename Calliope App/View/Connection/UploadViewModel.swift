@@ -8,6 +8,7 @@
 import Combine
 import SwiftUI
 import UIKit
+import os
 
 enum TransferResult {
     case succeeded
@@ -67,7 +68,7 @@ final class UploadViewModel: ObservableObject {
 
     func upload(_ program: Hex, name: String? = nil, completion: (() -> Void)? = nil) {
         guard connection.currentCalliope != nil || (connection.isUsbMode && usbPolicy.allowsUploadWithoutDevice) else {
-            LogNotify.error("No calliope connected. Canceling upload.")
+            Logger.flash.error("No calliope connected. Canceling upload.")
             alert = .cannotUpload()
             connectionPanel.animateBounce()
             return
@@ -151,7 +152,7 @@ final class UploadViewModel: ObservableObject {
 
     func startProgress(isIndeterminate: Bool = false, statusText: String = "", cancel: (() -> Void)? = nil) {
         if isUploading && transferResult == nil {
-            LogNotify.debug("Started upload while another one is running. Canceling the current upload in favor of the new one.")
+            Logger.flash.debug("Started upload while another one is running. Canceling the current upload in favor of the new one.")
             cancelAction?()
         }
         finishProgress()
@@ -227,11 +228,11 @@ final class UploadViewModel: ObservableObject {
 
     private func handleDownload(of program: DownloadableHexFile, error: Error?) {
         guard error == nil, program.calliopeV1andV2Bin.count != 0 else {
-            LogNotify.error("Encountered error during program download: " + (error?.localizedDescription ?? ""))
+            Logger.flash.error("Encountered error during program download: \(error?.localizedDescription ?? "", privacy: .public)")
             alert = .programDownloadFailed(error: error?.localizedDescription, completion: {})
             return
         }
-        LogNotify.debug("Successfully finished downloading program")
+        Logger.flash.debug("Successfully finished downloading program")
         alert = .programDownloadSuccess(upload: { [weak self] in
             self?.uploadWithoutConfirmation(program)
         })

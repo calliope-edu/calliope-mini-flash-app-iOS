@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 final class Binary {
 
@@ -31,7 +32,7 @@ final class Binary {
                 if let raw = values[v] as? UInt8 {
                     encoder.append(raw)
                 } else {
-                    print(f,"invalid type")
+                    Logger.app.error("\(f, privacy: .public) invalid type")
                 }
                 v += 1
 
@@ -41,7 +42,7 @@ final class Binary {
                 if let raw = values[v] as? UInt16 {
                     encoder.append(raw)
                 } else {
-                    print(f,"invalid type")
+                    Logger.app.error("\(f, privacy: .public) invalid type")
                 }
                 v += 1
 
@@ -51,7 +52,7 @@ final class Binary {
                 if let raw = values[v] as? UInt32 {
                     encoder.append(raw)
                 } else {
-                    print(f,"invalid type")
+                    Logger.app.error("\(f, privacy: .public) invalid type")
                 }
                 v += 1
 
@@ -61,13 +62,13 @@ final class Binary {
                 if let raw = values[v] as? UInt64 {
                     encoder.append(raw)
                 } else {
-                    print(f,"invalid type")
+                    Logger.app.error("\(f, privacy: .public) invalid type")
                 }
                 v += 1
 
 
             default:
-                print(f,"invalid format char")
+                Logger.app.error("\(f, privacy: .public) invalid format char")
             }
         }
         return encoder.data

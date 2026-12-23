@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 enum USBHexWriter {
 
@@ -45,10 +46,10 @@ enum USBHexWriter {
             // didPickDocumentsAt fires before iOS has finished creating the file on the slow USB volume.
             let ready = !waitsForFile || waitForFile(destination, timeout: 5)
             if !ready {
-                LogNotify.log("USB Transfer: placeholder did not appear on the volume")
+                Logger.usb.error("USB Transfer: placeholder did not appear on the volume")
             }
             let copyOK = ready && sequentialCopy(from: source, to: destination, options: coordination)
-            LogNotify.log("USB Transfer: writing \(expectedBytes) bytes to \(destination.lastPathComponent) \(copyOK ? "succeeded - DAPLink will program & reset" : "FAILED")")
+            Logger.usb.notice("USB Transfer: writing \(expectedBytes, privacy: .public) bytes to \(destination.lastPathComponent, privacy: .public) \(copyOK ? "succeeded - DAPLink will program & reset" : "FAILED", privacy: .public)")
 
             DispatchQueue.main.async {
                 completion(copyOK)
@@ -88,12 +89,12 @@ enum USBHexWriter {
                 try data.write(to: coordinatedURL)
                 success = true
             } catch {
-                LogNotify.log("USB Transfer: write failed: \(error)")
+                Logger.usb.error("USB Transfer: write failed: \(error, privacy: .public)")
             }
         }
 
         if let err = coordError {
-            LogNotify.log("USB Transfer: file coordination failed: \(err)")
+            Logger.usb.error("USB Transfer: file coordination failed: \(err, privacy: .public)")
             return false
         }
         return success

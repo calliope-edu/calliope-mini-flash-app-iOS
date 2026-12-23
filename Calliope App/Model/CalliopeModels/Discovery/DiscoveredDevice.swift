@@ -8,6 +8,7 @@
 
 import CoreBluetooth
 import Foundation
+import os
 
 class DiscoveredDevice: NSObject, CBPeripheralDelegate {
 
@@ -55,7 +56,9 @@ class DiscoveredDevice: NSObject, CBPeripheralDelegate {
 
     var state: CalliopeBLEDeviceState = .discovered {
         didSet {
-            LogNotify.log("calliope state: \(state)")
+            if state != oldValue {
+                Logger.ble.info("calliope state: \(String(describing: self.state), privacy: .public)")
+            }
             handleStateUpdate(oldValue)
             if usageReadyCalliope != nil {
                 usageReadyCalliope?.notify(aboutState: state)
@@ -102,13 +105,13 @@ class DiscoveredDevice: NSObject, CBPeripheralDelegate {
     /// evaluate whether calliope is in correct mode
     public func evaluateMode() {
         if let usageReadyCalliope = usageReadyCalliope, usageReadyCalliope.rebootingIntoDFUMode {
-            LogNotify.log("Calliope is Rebooting For Firmwareupgrade, do not evaluate mode")
+            Logger.ble.debug("Calliope is Rebooting For Firmwareupgrade, do not evaluate mode")
         } else if let rebootingCalliope = rebootingCalliope, rebootingCalliope.rebootingIntoDFUMode {
-            LogNotify.log("RebootingCalliope exists do not evaluate mode")
+            Logger.ble.debug("RebootingCalliope exists do not evaluate mode")
         } else if self is DiscoveredUSBDevice {
-            LogNotify.log("Calliope is USB Calliope, do not evaluate mode")
+            Logger.ble.debug("Calliope is USB Calliope, do not evaluate mode")
         } else {
-            LogNotify.log("Evaluating mode of calliope")
+            Logger.ble.debug("Evaluating mode of calliope")
             //service discovery
             state = .evaluateMode
         }

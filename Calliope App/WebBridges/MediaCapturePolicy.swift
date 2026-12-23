@@ -6,6 +6,7 @@
 //
 
 import WebKit
+import os
 
 enum MediaCapturePolicy {
     static let trustedHosts: Set<String> = [
@@ -19,7 +20,7 @@ enum MediaCapturePolicy {
     }
 
     static func decision(scheme: String, host: String) -> WKPermissionDecision {
-        LogNotify.debug("Asked for media permission for scheme \(scheme) and host \(host)")
+        Logger.editor.debug("Asked for media permission for scheme \(scheme, privacy: .public) and host \(host, privacy: .public)")
         guard scheme == "https" else { return .deny }
         return trustedHosts.contains(host.lowercased()) ? .grant : .prompt
     }

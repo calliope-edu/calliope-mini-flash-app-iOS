@@ -9,6 +9,7 @@
 import Foundation
 import GRDB
 import SQLite3
+import os
 
 class DatabaseManager {
     static let shared = DatabaseManager()
@@ -25,14 +26,14 @@ class DatabaseManager {
             databaseQueue = try DatabaseQueue(path: dbPath, configuration: config)
 
             guard let databaseQueue else {
-                LogNotify.log("DatabaseQueue is nil, which should not happen at this point.")
+                Logger.data.error("DatabaseQueue is nil, which should not happen at this point.")
                 return
             }
 
             try migration(databaseQueue)
 
         } catch {
-            LogNotify.log("Database setup failed: \(error)")
+            Logger.data.error("Database setup failed: \(error, privacy: .public)")
         }
     }
 

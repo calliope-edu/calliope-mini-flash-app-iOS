@@ -21,6 +21,7 @@
 import Foundation
 import CoreBluetooth
 import WebKit
+import os
 
 
 class WBTransaction: Equatable, CustomStringConvertible {
@@ -57,7 +58,7 @@ class WBTransaction: Equatable, CustomStringConvertible {
             let id = messageBody["callbackID"] as? Int,
             let typeString = messageBody["type"] as? String,
             let messageData = messageBody["data"] as? [String: AnyObject] else {
-            LogNotify.log("Bad WebKit request received \(message.body)", level: LogNotify.LEVEL.ERROR)
+            Logger.editor.error("Bad WebKit request received \(String(describing: message.body), privacy: .public)")
             
             if let webView = message.webView as? WBWebView {
                 webView.threadsafeEvaluateJavaScript("receiveMessage('badrequest');")
@@ -114,21 +115,21 @@ class WBTransaction: Equatable, CustomStringConvertible {
      */
     private func complete(success: Bool, object: Jsonifiable) {
         if self.resolved {
-            LogNotify.log("Attempt to re-resolve transaction \(self.id) ignored")
+            Logger.editor.debug("Attempt to re-resolve transaction \(self.id, privacy: .public) ignored")
             return
         }
         
         let commandString = "window.receiveMessageResponse(\(success.jsonify()), \(object.jsonify()), \(self.id));\n"
         
         if !success {
-            LogNotify.log("\(self.description) unsuccessful: \(object.jsonify())")
+            Logger.editor.notice("\(self.description, privacy: .public) unsuccessful: \(object.jsonify(), privacy: .public)")
         }
         
         if let wv = self.webView {
             wv.threadsafeEvaluateJavaScript(commandString)
         }
         else {
-            LogNotify.log("Webview not configured on transaction or dealloced", level: LogNotify.LEVEL.ERROR)
+            Logger.editor.error("Webview not configured on transaction or dealloced")
         }
         
         self.resolved = true
@@ -234,7 +235,7 @@ class WriteCharacteristicTransaction: CharacteristicTransaction {
             let responseModeString = transaction.messageData["responseMode"] as? String,
             let responseMode = ResponseMode(rawValue: responseModeString)
         else {
-            LogNotify.log("Invalid WriteCharacteristic message \(transaction.messageData)")
+            Logger.editor.error("Invalid WriteCharacteristic message \(transaction.messageData, privacy: .public)")
             return nil
         }
         self.data = data

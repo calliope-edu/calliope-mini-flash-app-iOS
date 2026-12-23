@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // MARK: - Partial Flash Manager
 
@@ -53,23 +54,23 @@ struct PartialFlashManager {
     /// - Parameter url: URL of the hex file
     /// - Returns: Tuple of (fileHash, programHash, partialFlashData) or nil if not a MakeCode file
     static func retrievePartialFlashingInfo(from url: URL) -> (fileHash: Data, programHash: Data, partialFlashData: PartialFlashData)? {
-        LogNotify.log("[PartialFlash] Starting retrievePartialFlashingInfo for: \(url.lastPathComponent)")
+        Logger.flash.debug("[PartialFlash] Starting retrievePartialFlashingInfo for: \(url.lastPathComponent, privacy: .public)")
         
         // Check if partial flashing is enabled in settings
         guard isPartialFlashingEnabled else {
-            LogNotify.log("[PartialFlash] ❌ Partial flashing disabled in settings - falling back to full DFU")
+            Logger.flash.info("[PartialFlash] ❌ Partial flashing disabled in settings - falling back to full DFU")
             return nil
         }
-        LogNotify.log("[PartialFlash] ✓ Partial flashing enabled in settings")
+        Logger.flash.debug("[PartialFlash] ✓ Partial flashing enabled in settings")
 
         // Step 1: Try MakeCode path (magic marker + inline hashes)
         if let (fileHash, programHash) = extractHashes(from: url) {
-            LogNotify.log("[PartialFlash] ✓ MakeCode hashes extracted - fileHash: \(fileHash.hexEncodedString()), programHash: \(programHash.hexEncodedString())")
+            Logger.flash.debug("[PartialFlash] ✓ MakeCode hashes extracted - fileHash: \(fileHash.hexEncodedString(), privacy: .public), programHash: \(programHash.hexEncodedString(), privacy: .public)")
             return retrieveMakeCodePartialFlashingInfo(from: url, fileHash: fileHash, programHash: programHash)
         }
 
         // Step 2: Try MicroPython path (region table with CRC32 hash)
-        LogNotify.log("[PartialFlash] No MakeCode magic found, checking for MicroPython...")
+        Logger.flash.debug("[PartialFlash] No MakeCode magic found, checking for MicroPython...")
         return retrieveMicroPythonPartialFlashingInfo(from: url)
     }
 
@@ -77,32 +78,32 @@ struct PartialFlashManager {
         // Get or create filtered hex for data transmission (for speed)
         let filteredURL: URL
         if let cached = getCachedFilteredURL(for: url) {
-            LogNotify.log("[PartialFlash] ✓ Using cached filtered hex")
+            Logger.flash.debug("[PartialFlash] ✓ Using cached filtered hex")
             filteredURL = cached
         } else if let lines = UniversalHexFilter.filterUniversalHex(sourceURL: url, hexBlock: .v2),
                   let newURL = UniversalHexFilter.writeFilteredHex(lines) {
-            LogNotify.log("[PartialFlash] ✓ Created new filtered hex (\(lines.count) lines)")
+            Logger.flash.debug("[PartialFlash] ✓ Created new filtered hex (\(lines.count, privacy: .public) lines)")
             setCachedFilteredURL(newURL, for: url)
             filteredURL = newURL
         } else {
-            LogNotify.log("[PartialFlash] ⚠️ Filtering failed, using original hex")
+            Logger.flash.notice("[PartialFlash] ⚠️ Filtering failed, using original hex")
             filteredURL = url
         }
 
         // Create PartialFlashData from filtered hex (fallback to original if needed)
         guard let partialData = createPartialFlashData(from: filteredURL) ?? createPartialFlashData(from: url) else {
-            LogNotify.log("[PartialFlash] ❌ Failed to create PartialFlashData - falling back to full DFU")
+            Logger.flash.notice("[PartialFlash] ❌ Failed to create PartialFlashData - falling back to full DFU")
             return nil
         }
 
-        LogNotify.log("[PartialFlash] ✓ MakeCode PartialFlashData created with \(partialData.lineCount) lines")
+        Logger.flash.debug("[PartialFlash] ✓ MakeCode PartialFlashData created with \(partialData.lineCount, privacy: .public) lines")
         // V3 has ~443 packets, V1/V2 has ~1348 packets - both are worthwhile vs full DFU
         if partialData.lineCount > 2000 {
-            LogNotify.log("[PartialFlash] ❌ Too many packets (\(partialData.lineCount) > 2000) - falling back to full DFU")
+            Logger.flash.notice("[PartialFlash] ❌ Too many packets (\(partialData.lineCount, privacy: .public) > 2000) - falling back to full DFU")
             return nil
         }
 
-        LogNotify.log("[PartialFlash] ✅ MakeCode partial flashing approved")
+        Logger.flash.info("[PartialFlash] ✅ MakeCode partial flashing approved")
         return (fileHash, programHash, partialData)
     }
     
@@ -113,21 +114,21 @@ struct PartialFlashManager {
     /// - Returns: Tuple of (fileHash/DAL hash, programHash) or nil if no magic marker found
     static func extractHashes(from url: URL) -> (fileHash: Data, programHash: Data)? {
         guard let reader = StreamReader(path: url.path) else {
-            LogNotify.log("[PartialFlash] extractHashes: Failed to create StreamReader")
+            Logger.flash.error("[PartialFlash] extractHashes: Failed to create StreamReader")
             return nil
         }
         defer { reader.close() }
         
         let (magicLine, _, codeStartAddr) = forwardToMagicNumber(reader)
         guard magicLine != nil else {
-            LogNotify.log("[PartialFlash] extractHashes: No magic marker found in hex file")
+            Logger.flash.debug("[PartialFlash] extractHashes: No magic marker found in hex file")
             return nil
         }
-        LogNotify.log("[PartialFlash] extractHashes: Magic marker found at address 0x\(String(codeStartAddr, radix: 16))")
+        Logger.flash.debug("[PartialFlash] extractHashes: Magic marker found at address 0x\(String(codeStartAddr, radix: 16), privacy: .public)")
         
         // Read hash line immediately after magic
         guard let hashesLine = reader.nextLine() else {
-            LogNotify.log("[PartialFlash] extractHashes: Failed to read hash line after magic marker")
+            Logger.flash.error("[PartialFlash] extractHashes: Failed to read hash line after magic marker")
             return nil
         }
         
@@ -136,18 +137,18 @@ struct PartialFlashManager {
         let hashRecordLength = PartialFlashHexReader.length(of: hashesLine)
         
         guard hashRecordType == 0, hashRecordLength == 16 else {
-            LogNotify.log("[PartialFlash] extractHashes: Invalid hash line format (type=\(hashRecordType ?? -1), length=\(hashRecordLength ?? -1))")
+            Logger.flash.error("[PartialFlash] extractHashes: Invalid hash line format (type=\(hashRecordType ?? -1, privacy: .public), length=\(hashRecordLength ?? -1, privacy: .public))")
             return nil
         }
         
         guard hashesLine.count >= 41,
               let templateHash = hashesLine[9..<25].toData(using: .hex),
               let programHash = (hashesLine[25..<41]).toData(using: .hex) else {
-            LogNotify.log("[PartialFlash] extractHashes: Failed to parse hashes from line (length=\(hashesLine.count))")
+            Logger.flash.error("[PartialFlash] extractHashes: Failed to parse hashes from line (length=\(hashesLine.count, privacy: .public))")
             return nil
         }
         
-        LogNotify.log("[PartialFlash] extractHashes: Successfully parsed hashes")
+        Logger.flash.debug("[PartialFlash] extractHashes: Successfully parsed hashes")
         return (templateHash, programHash)
     }
     
@@ -157,21 +158,21 @@ struct PartialFlashManager {
     /// - Parameter url: URL of the hex file (original or filtered)
     /// - Returns: PartialFlashData iterator or nil if no magic marker found
     static func createPartialFlashData(from url: URL) -> PartialFlashData? {
-        LogNotify.log("[PartialFlash] createPartialFlashData: Processing \(url.lastPathComponent)")
+        Logger.flash.debug("[PartialFlash] createPartialFlashData: Processing \(url.lastPathComponent, privacy: .public)")
         guard let reader = StreamReader(path: url.path) else {
-            LogNotify.log("[PartialFlash] createPartialFlashData: Failed to create StreamReader")
+            Logger.flash.error("[PartialFlash] createPartialFlashData: Failed to create StreamReader")
             return nil
         }
         
         let (magicLine, _, _) = forwardToMagicNumber(reader)
         guard magicLine != nil else {
-            LogNotify.log("[PartialFlash] createPartialFlashData: No magic marker found")
+            Logger.flash.debug("[PartialFlash] createPartialFlashData: No magic marker found")
             return nil
         }
         
         // Read hash line
         guard let hashesLine = reader.nextLine() else {
-            LogNotify.log("[PartialFlash] createPartialFlashData: Failed to read hash line")
+            Logger.flash.error("[PartialFlash] createPartialFlashData: Failed to read hash line")
             return nil
         }
         
@@ -189,26 +190,26 @@ struct PartialFlashManager {
                 }
             }
         }
-        LogNotify.log("[PartialFlash] createPartialFlashData: Counted \(numLinesToFlash) non-empty lines out of \(totalLines) total data lines")
+        Logger.flash.debug("[PartialFlash] createPartialFlashData: Counted \(numLinesToFlash, privacy: .public) non-empty lines out of \(totalLines, privacy: .public) total data lines")
         
         // Open fresh reader for data transmission
         guard let freshReader = StreamReader(path: url.path) else {
-            LogNotify.log("[PartialFlash] createPartialFlashData: Failed to create fresh StreamReader")
+            Logger.flash.error("[PartialFlash] createPartialFlashData: Failed to create fresh StreamReader")
             return nil
         }
         
         let (freshMagicLine, freshSegmentAddress, codeStart) = forwardToMagicNumber(freshReader)
         guard let freshMagicLine = freshMagicLine else {
-            LogNotify.log("[PartialFlash] createPartialFlashData: Failed to find magic marker in fresh reader")
+            Logger.flash.error("[PartialFlash] createPartialFlashData: Failed to find magic marker in fresh reader")
             return nil
         }
         
         guard let hashesLineForData = freshReader.nextLine() else {
-            LogNotify.log("[PartialFlash] createPartialFlashData: Failed to read hash line in fresh reader")
+            Logger.flash.error("[PartialFlash] createPartialFlashData: Failed to read hash line in fresh reader")
             return nil
         }
         
-        LogNotify.log("[PartialFlash] createPartialFlashData: Successfully created PartialFlashData iterator")
+        Logger.flash.debug("[PartialFlash] createPartialFlashData: Successfully created PartialFlashData iterator")
         return PartialFlashData(
             nextLines: [hashesLineForData, freshMagicLine],
             currentSegmentAddress: freshSegmentAddress,
@@ -243,7 +244,7 @@ struct PartialFlashManager {
                 let recordAddress = PartialFlashHexReader.address(of: record) ?? 0
                 let absoluteAddress = UInt32(currentSegmentAddress) << 16 | UInt32(recordAddress)
                 
-                LogNotify.log("[PartialFlash] forwardToMagicNumber: Found magic marker at 0x\(String(absoluteAddress, radix: 16)) on line \(lineCount)")
+                Logger.flash.debug("[PartialFlash] forwardToMagicNumber: Found magic marker at 0x\(String(absoluteAddress, radix: 16), privacy: .public) on line \(lineCount, privacy: .public)")
                 magicLine = record
                 codeStartAddress = absoluteAddress
                 break
@@ -251,7 +252,7 @@ struct PartialFlashManager {
         }
         
         if magicLine == nil {
-            LogNotify.log("[PartialFlash] forwardToMagicNumber: Scanned \(lineCount) lines, no magic marker pattern found (looking for \(PartialFlashHexReader.MAGIC_START_NUMBER))")
+            Logger.flash.debug("[PartialFlash] forwardToMagicNumber: Scanned \(lineCount, privacy: .public) lines, no magic marker pattern found (looking for \(PartialFlashHexReader.MAGIC_START_NUMBER, privacy: .public))")
         }
         
         return (magicLine, currentSegmentAddress, codeStartAddress)
@@ -268,23 +269,23 @@ struct PartialFlashManager {
     /// Retrieve partial flashing info for a MicroPython hex file.
     private static func retrieveMicroPythonPartialFlashingInfo(from url: URL) -> (fileHash: Data, programHash: Data, partialFlashData: PartialFlashData)? {
         guard let info = extractMicroPythonInfo(from: url) else {
-            LogNotify.log("[PartialFlash] ❌ Not a MicroPython hex file")
+            Logger.flash.debug("[PartialFlash] ❌ Not a MicroPython hex file")
             return nil
         }
 
-        LogNotify.log("[PartialFlash] ✓ MicroPython detected - dalHash: \(info.dalHash.hexEncodedString()), codeStart: 0x\(String(info.codeStart, radix: 16)), length: \(info.codeLength)")
+        Logger.flash.info("[PartialFlash] ✓ MicroPython detected - dalHash: \(info.dalHash.hexEncodedString(), privacy: .public), codeStart: 0x\(String(info.codeStart, radix: 16), privacy: .public), length: \(info.codeLength, privacy: .public)")
 
         guard let partialData = createMicroPythonPartialFlashData(from: url, startAddress: info.codeStart, codeLength: info.codeLength) else {
-            LogNotify.log("[PartialFlash] ❌ Failed to create MicroPython PartialFlashData")
+            Logger.flash.notice("[PartialFlash] ❌ Failed to create MicroPython PartialFlashData")
             return nil
         }
 
         if partialData.lineCount > 2000 {
-            LogNotify.log("[PartialFlash] ❌ Too many MicroPython packets (\(partialData.lineCount) > 2000) - falling back to full DFU")
+            Logger.flash.notice("[PartialFlash] ❌ Too many MicroPython packets (\(partialData.lineCount, privacy: .public) > 2000) - falling back to full DFU")
             return nil
         }
 
-        LogNotify.log("[PartialFlash] ✅ MicroPython partial flashing approved (\(partialData.lineCount) lines)")
+        Logger.flash.info("[PartialFlash] ✅ MicroPython partial flashing approved (\(partialData.lineCount, privacy: .public) lines)")
         // programHash is not used for MicroPython (device program hash will be zero — expected)
         return (info.dalHash, info.dalHash, partialData)
     }
@@ -331,7 +332,7 @@ struct PartialFlashManager {
         }
 
         guard let hdrAddr = headerAbsAddress else {
-            LogNotify.log("[PartialFlash] extractMicroPythonInfo: No MicroPython header found")
+            Logger.flash.debug("[PartialFlash] extractMicroPythonInfo: No MicroPython header found")
             return nil
         }
 
@@ -353,17 +354,17 @@ struct PartialFlashManager {
         let pageLog2  = le16(hdrAddr + 10)
 
         guard version == 1 else {
-            LogNotify.log("[PartialFlash] MicroPython: invalid version \(version)")
+            Logger.flash.notice("[PartialFlash] MicroPython: invalid version \(version, privacy: .public)")
             return nil
         }
         guard tableLen == numReg * 16 else {
-            LogNotify.log("[PartialFlash] MicroPython: table_len \(tableLen) != numReg \(numReg) × 16")
+            Logger.flash.notice("[PartialFlash] MicroPython: table_len \(tableLen, privacy: .public) != numReg \(numReg, privacy: .public) × 16")
             return nil
         }
 
         let pageSize    = UInt32(1) << pageLog2
         let regionsBase = hdrAddr - UInt32(tableLen)
-        LogNotify.log("[PartialFlash] MicroPython header @ 0x\(String(hdrAddr, radix: 16)): version=\(version), numReg=\(numReg), pageSize=0x\(String(pageSize, radix: 16))")
+        Logger.flash.debug("[PartialFlash] MicroPython header @ 0x\(String(hdrAddr, radix: 16), privacy: .public): version=\(version, privacy: .public), numReg=\(numReg, privacy: .public), pageSize=0x\(String(pageSize, radix: 16), privacy: .public)")
 
         // 16-byte region entry layout at regAddr:
         //   byte   0:    regionID   (1=softdevice, 2=micropython_app, 3=filesystem)
@@ -385,44 +386,44 @@ struct PartialFlashManager {
             let hashPtr   = le32(regAddr + 8)
             let hashData  = Data((0..<8).map { byte(regAddr + 8 + $0) })
 
-            LogNotify.log("[PartialFlash] Region \(i): id=\(regionID) hashType=\(hashType) startPage=\(startPage) length=\(length)")
+            Logger.flash.debug("[PartialFlash] Region \(i, privacy: .public): id=\(regionID, privacy: .public) hashType=\(hashType, privacy: .public) startPage=\(startPage, privacy: .public) length=\(length, privacy: .public)")
 
             switch regionID {
             case 2: // micropython_app — provides the DAL hash compared against device
                 switch hashType {
                 case 0:
-                    LogNotify.log("[PartialFlash] MicroPython app region has no hash (type=0)")
+                    Logger.flash.debug("[PartialFlash] MicroPython app region has no hash (type=0)")
                     dalHash = Data(repeating: 0, count: 8)
                 case 1:
                     dalHash = hashData
-                    LogNotify.log("[PartialFlash] MicroPython DAL hash (verbatim): \(hashData.hexEncodedString())")
+                    Logger.flash.debug("[PartialFlash] MicroPython DAL hash (verbatim): \(hashData.hexEncodedString(), privacy: .public)")
                 case 2:
                     if let hash = computeCRC32Hash(fromAddress: hashPtr, dataMap: dataMap) {
                         dalHash = hash
-                        LogNotify.log("[PartialFlash] MicroPython DAL hash (CRC32): \(hash.hexEncodedString())")
+                        Logger.flash.debug("[PartialFlash] MicroPython DAL hash (CRC32): \(hash.hexEncodedString(), privacy: .public)")
                     } else {
                         // hashPtr points to memory not included in this hex (e.g. OpenRoberta only
                         // ships the filesystem region, not the full MicroPython runtime).
                         // Fall back to a zeroed hash so partial flashing can still proceed.
-                        LogNotify.log("[PartialFlash] MicroPython: CRC32 hash pointer not in hex data — using zero hash, will force filesystem re-flash")
+                        Logger.flash.notice("[PartialFlash] MicroPython: CRC32 hash pointer not in hex data — using zero hash, will force filesystem re-flash")
                         dalHash = Data(repeating: 0, count: 8)
                     }
                 default:
-                    LogNotify.log("[PartialFlash] MicroPython: unknown hash type \(hashType) for app region")
+                    Logger.flash.notice("[PartialFlash] MicroPython: unknown hash type \(hashType, privacy: .public) for app region")
                     return nil
                 }
             case 3: // filesystem — the region to actually transmit via partial flash
                 let start = UInt32(startPage) * pageSize
                 codeStart  = start
                 codeLength = length
-                LogNotify.log("[PartialFlash] Filesystem region: start=0x\(String(start, radix: 16)) length=\(length)")
+                Logger.flash.debug("[PartialFlash] Filesystem region: start=0x\(String(start, radix: 16), privacy: .public) length=\(length, privacy: .public)")
             default:
                 break
             }
         }
 
         guard let hash = dalHash, let start = codeStart, let len = codeLength, len > 0 else {
-            LogNotify.log("[PartialFlash] MicroPython: missing DAL hash or filesystem region")
+            Logger.flash.notice("[PartialFlash] MicroPython: missing DAL hash or filesystem region")
             return nil
         }
 
@@ -441,7 +442,7 @@ struct PartialFlashManager {
         guard !bytes.isEmpty else { return nil }
         let versionString = String(bytes: bytes, encoding: .utf8) ?? "<non-utf8>"
         let crc = CRC32.checksum(bytes: bytes)
-        LogNotify.log("[PartialFlash] CRC32 input: \"\(versionString)\" -> CRC32=0x\(String(format: "%08X", crc))")
+        Logger.flash.debug("[PartialFlash] CRC32 input: \"\(versionString, privacy: .public)\" -> CRC32=0x\(String(format: "%08X", crc), privacy: .public)")
         // Store as LE uint64 (upper 32 bits zero), matching Android's putLong of a 32-bit CRC
         var value = UInt64(crc)
         return Data(bytes: &value, count: 8)
@@ -475,7 +476,7 @@ struct PartialFlashManager {
             }
         }
         countReader.close()
-        LogNotify.log("[PartialFlash] MicroPython filesystem: \(numLinesToFlash) non-empty lines to flash")
+        Logger.flash.debug("[PartialFlash] MicroPython filesystem: \(numLinesToFlash, privacy: .public) non-empty lines to flash")
 
         // --- Data pass: position a fresh reader at the first record at/after startAddress ---
         guard let dataReader = StreamReader(path: url.path) else { return nil }
@@ -501,12 +502,12 @@ struct PartialFlashManager {
         }
 
         guard let first = firstLine else {
-            LogNotify.log("[PartialFlash] MicroPython: could not locate start address 0x\(String(startAddress, radix: 16))")
+            Logger.flash.error("[PartialFlash] MicroPython: could not locate start address 0x\(String(startAddress, radix: 16), privacy: .public)")
             dataReader.close()
             return nil
         }
 
-        LogNotify.log("[PartialFlash] MicroPython reader positioned at 0x\(String(format: "%X", UInt32(segmentAtFirst) << 16)), endAddress=0x\(String(endAddress, radix: 16))")
+        Logger.flash.debug("[PartialFlash] MicroPython reader positioned at 0x\(String(format: "%X", UInt32(segmentAtFirst) << 16), privacy: .public), endAddress=0x\(String(endAddress, radix: 16), privacy: .public)")
 
         return PartialFlashData(
             nextLines: [first],

@@ -12,6 +12,7 @@
 import CoreBluetooth
 import NordicDFU
 import UIKit
+import os
 
 /// Ein Calliope V3 der im Application Mode verbunden ist (nach dem Flashen eines Programms).
 /// Diese Klasse kann bei Bedarf automatisch in den DFU Mode wechseln um ein neues Programm zu flashen.
@@ -47,13 +48,13 @@ class ConnectedCalliopeV3: CalliopeAPI {
     required init?(peripheral: CBPeripheral, name: String, discoveredServices: Set<CalliopeService>, discoveredCharacteristicUUIDsForServiceUUID: [CBUUID: Set<CBUUID>], servicesChangedCallback: @escaping () -> ()?) {
         super.init(peripheral: peripheral, name: name, discoveredServices: discoveredServices, discoveredCharacteristicUUIDsForServiceUUID: discoveredCharacteristicUUIDsForServiceUUID, servicesChangedCallback: servicesChangedCallback)
         
-        LogNotify.log("ConnectedCalliopeV3 initialized - Calliope is in Application Mode")
+        Logger.ble.info("ConnectedCalliopeV3 initialized - Calliope is in Application Mode")
     }
     
     // MARK: - State Notifications
     
     override func notify(aboutState newState: DiscoveredDevice.CalliopeBLEDeviceState) {
-        LogNotify.log("ConnectedCalliopeV3: State changed to \(newState)")
+        Logger.ble.debug("ConnectedCalliopeV3: State changed to \(String(describing: newState), privacy: .public)")
         
         switch newState {
         case .usageReady:
@@ -61,7 +62,7 @@ class ConnectedCalliopeV3: CalliopeAPI {
                 // Wir sind nach dem Reboot wieder verbunden
                 // Prüfe ob wir jetzt DFU-fähig sind
                 if discoveredOptionalServices.contains(.secureDfuService) {
-                    LogNotify.log("ConnectedCalliopeV3: Now in DFU Mode - ready to flash!")
+                    Logger.ble.info("ConnectedCalliopeV3: Now in DFU Mode - ready to flash!")
                     isRebootingToDFUMode = false
                     onDFUModeReady?()
                     
@@ -70,13 +71,13 @@ class ConnectedCalliopeV3: CalliopeAPI {
                         startDFUFlashing(hex)
                     }
                 } else {
-                    LogNotify.log("ConnectedCalliopeV3: Still in Application Mode after reboot")
+                    Logger.ble.info("ConnectedCalliopeV3: Still in Application Mode after reboot")
                 }
             }
             
         case .discovered:
             if isRebootingToDFUMode {
-                LogNotify.log("ConnectedCalliopeV3: Disconnected during DFU mode switch - waiting for reconnect")
+                Logger.ble.info("ConnectedCalliopeV3: Disconnected during DFU mode switch - waiting for reconnect")
             }
             
         default:
@@ -93,21 +94,21 @@ class ConnectedCalliopeV3: CalliopeAPI {
         // Prüfe ob Arcade-Datei (nicht per Bluetooth möglich)
         let hexTypes = file.getHexTypes()
         if hexTypes.contains(.arcade) {
-            LogNotify.log("Arcade files cannot be uploaded via Bluetooth")
+            Logger.flash.error("Arcade files cannot be uploaded via Bluetooth")
             statusDelegate?.dfuError(.unsupportedResponse, didOccurWithMessage: NSLocalizedString("Arcade files can only be transferred via USB.", comment: ""))
             return
         }
         
         // Prüfe ob wir bereits DFU-fähig sind (Secure DFU Service verfügbar)
         if discoveredOptionalServices.contains(.secureDfuService) {
-            LogNotify.log("ConnectedCalliopeV3: Already in DFU Mode - starting flash directly")
+            Logger.ble.info("ConnectedCalliopeV3: Already in DFU Mode - starting flash directly")
             // Wir haben den DFU Service - direkt flashen
             try startSecureDFU(file: file, progressReceiver: progressReceiver, statusDelegate: statusDelegate, logReceiver: logReceiver)
             return
         }
         
         // Wir sind im Application Mode - müssen erst in DFU Mode wechseln
-        LogNotify.log("ConnectedCalliopeV3: In Application Mode - need to switch to DFU Mode first")
+        Logger.ble.info("ConnectedCalliopeV3: In Application Mode - need to switch to DFU Mode first")
         
         // Speichere die Hex-Datei für später
         pendingHexFile = file
@@ -118,7 +119,7 @@ class ConnectedCalliopeV3: CalliopeAPI {
         // Versuche in DFU Mode zu wechseln
         if !rebootIntoDFUMode() {
             // Reboot nicht möglich - informiere Nutzer
-            LogNotify.log("ConnectedCalliopeV3: Cannot automatically switch to DFU Mode")
+            Logger.ble.error("ConnectedCalliopeV3: Cannot automatically switch to DFU Mode")
             statusDelegate?.dfuError(.deviceNotSupported, didOccurWithMessage: NSLocalizedString(
                 "Please put the Calliope mini into Bluetooth mode (A+B+Reset) to transfer a program.",
                 comment: "Manual DFU mode instruction"
@@ -134,11 +135,11 @@ class ConnectedCalliopeV3: CalliopeAPI {
         // Methode 1: Über Partial Flashing Service
         if discoveredOptionalServices.contains(.partialFlashing),
            let _ = getCBCharacteristic(.partialFlashing) {
-            LogNotify.log("ConnectedCalliopeV3: Using Partial Flashing service to reboot into DFU Mode")
+            Logger.ble.info("ConnectedCalliopeV3: Using Partial Flashing service to reboot into DFU Mode")
             return sendDFURebootCommand()
         }
         
-        LogNotify.log("ConnectedCalliopeV3: No method available to switch to DFU Mode automatically")
+        Logger.ble.error("ConnectedCalliopeV3: No method available to switch to DFU Mode automatically")
         return false
     }
     
@@ -157,7 +158,7 @@ class ConnectedCalliopeV3: CalliopeAPI {
             let rebootData = Data([REBOOT_COMMAND, MODE_BLE])
             try writeWithoutResponse(rebootData, for: .partialFlashing)
             
-            LogNotify.log("ConnectedCalliopeV3: DFU Mode reboot command sent successfully")
+            Logger.ble.info("ConnectedCalliopeV3: DFU Mode reboot command sent successfully")
             
             // Informiere über den Status
             pendingStatusDelegate?.dfuStateDidChange(to: .connecting)
@@ -165,7 +166,7 @@ class ConnectedCalliopeV3: CalliopeAPI {
             return true
             
         } catch {
-            LogNotify.log("ConnectedCalliopeV3: Failed to send DFU reboot command: \(error)")
+            Logger.ble.error("ConnectedCalliopeV3: Failed to send DFU reboot command: \(error.localizedDescription, privacy: .public)")
             isRebootingToDFUMode = false
             shouldRebootOnDisconnect = false
             return false
@@ -178,14 +179,14 @@ class ConnectedCalliopeV3: CalliopeAPI {
     private func startDFUFlashing(_ file: Hex) {
         guard let progressReceiver = pendingProgressReceiver,
               let statusDelegate = pendingStatusDelegate else {
-            LogNotify.log("ConnectedCalliopeV3: No pending delegates for DFU")
+            Logger.flash.error("ConnectedCalliopeV3: No pending delegates for DFU")
             return
         }
         
         do {
             try startSecureDFU(file: file, progressReceiver: progressReceiver, statusDelegate: statusDelegate, logReceiver: pendingLogReceiver)
         } catch {
-            LogNotify.log("ConnectedCalliopeV3: Failed to start DFU: \(error)")
+            Logger.flash.error("ConnectedCalliopeV3: Failed to start DFU: \(error.localizedDescription, privacy: .public)")
             statusDelegate.dfuError(.failedToConnect, didOccurWithMessage: error.localizedDescription)
         }
         
@@ -210,14 +211,14 @@ class ConnectedCalliopeV3: CalliopeAPI {
         initiator.progressDelegate = progressReceiver
         initiator.alternativeAdvertisingName = "DfuTarg"
         
-        LogNotify.log("ConnectedCalliopeV3: Starting Secure DFU transfer")
+        Logger.flash.notice("ConnectedCalliopeV3: Starting Secure DFU transfer")
         let _ = initiator.start(target: peripheral)
     }
     
     // MARK: - DFU Delegate
     
     override func dfuStateDidChange(to state: DFUState) {
-        LogNotify.log("ConnectedCalliopeV3: DFU state changed to \(state)")
+        Logger.flash.debug("ConnectedCalliopeV3: DFU state changed to \(String(describing: state), privacy: .public)")
         
         switch state {
         case .completed:
@@ -236,7 +237,7 @@ class ConnectedCalliopeV3: CalliopeAPI {
     }
     
     override func dfuError(_ error: DFUError, didOccurWithMessage message: String) {
-        LogNotify.log("ConnectedCalliopeV3: DFU error: \(error) - \(message)")
+        Logger.flash.error("ConnectedCalliopeV3: DFU error: \(String(describing: error), privacy: .public) - \(message, privacy: .public)")
         shouldRebootOnDisconnect = false
         isRebootingToDFUMode = false
         pendingStatusDelegate?.dfuError(error, didOccurWithMessage: message)

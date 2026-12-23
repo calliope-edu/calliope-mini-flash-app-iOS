@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import os
 
 final class Matrix {
 
@@ -66,7 +67,7 @@ final class Matrix {
         maybefriendly = scanner.scanUpToCharacters(from: brackets)
 
         guard let friendly: String = maybefriendly as String? else {
-            LogNotify.log("no friendly name found")
+            Logger.ble.debug("no friendly name found")
             return nil
         }
 
@@ -75,13 +76,13 @@ final class Matrix {
 
     static func validateFriendly(_ friendly: String) -> Bool {
         guard friendly.count == MICROBIT_NAME_LENGTH else {
-            LogNotify.log("friendly count wrong")
+            Logger.ble.debug("friendly count wrong")
             return false
         }
         let codeFlat = Array(Set(codebook.flatMap { return $0 })).joined(separator: "")
         let codeSet = CharacterSet(charactersIn: codeFlat)
         guard friendly.trimmingCharacters(in: codeSet).count == 0 else {
-            LogNotify.log("friendly contains false charaters")
+            Logger.ble.debug("friendly contains false charaters")
             return false
         }
         return true

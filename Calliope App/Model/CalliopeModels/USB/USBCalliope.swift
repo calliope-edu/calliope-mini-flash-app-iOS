@@ -10,6 +10,7 @@ import Foundation
 import UIKit
 import NordicDFU
 import UniformTypeIdentifiers
+import os
 
 class USBCalliope: Calliope {
 
@@ -58,7 +59,7 @@ class USBCalliope: Calliope {
     override func upload(file: Hex, progressReceiver: DFUProgressDelegate? = nil, statusDelegate: DFUServiceDelegate? = nil, logReceiver: LoggerDelegate? = nil) throws {
         // A second picker would mean two concurrent copies onto the same DAPLink volume.
         if writeInProgress && destination.picksPerFlash {
-            LogNotify.log("USB Transfer: export picker already on screen - ignoring duplicate request")
+            Logger.usb.debug("USB Transfer: export picker already on screen - ignoring duplicate request")
             // Reported like a cancel so FlashJob ends quietly without a failure alert.
             lastExportCancelledByUser = true
             statusDelegate?.dfuStateDidChange(to: .aborted)
@@ -73,7 +74,7 @@ class USBCalliope: Calliope {
         lastExportCancelledByUser = false
         let source = file.calliopeUSBUrl
         let name = Self.sanitizedDAPLinkName(from: source.lastPathComponent)
-        LogNotify.log("USB Transfer: queued copy \(source.lastPathComponent) → \(name)")
+        Logger.usb.info("USB Transfer: queued copy \(source.lastPathComponent, privacy: .public) → \(name, privacy: .public)")
         // Captured up front: on Shared iPad this USBCalliope is released once the copy is through.
         let onTransferRejected = self.onTransferRejected
 
@@ -83,7 +84,7 @@ class USBCalliope: Calliope {
 
             DispatchQueue.main.async {
                 guard available else {
-                    LogNotify.log("USB Transfer: \(source.lastPathComponent) is not available locally - aborting")
+                    Logger.usb.error("USB Transfer: \(source.lastPathComponent, privacy: .public) is not available locally - aborting")
                     self.finishTransfer(success: false, statusDelegate: statusDelegate)
                     return
                 }
@@ -118,13 +119,13 @@ class USBCalliope: Calliope {
 
         if isAvailable() { return true }
 
-        LogNotify.log("Export picker: hex is not available locally yet - requesting iCloud download")
+        Logger.usb.info("Export picker: hex is not available locally yet - requesting iCloud download")
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
 
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if isAvailable() {
-                LogNotify.log("Export picker: iCloud download finished")
+                Logger.usb.info("Export picker: iCloud download finished")
                 return true
             }
             Thread.sleep(forTimeInterval: 0.2)

@@ -10,6 +10,7 @@
 
 import Foundation
 import WebKit
+import os
 
 class WebLogHandler: NSObject, WKScriptMessageHandler {
     
@@ -67,7 +68,7 @@ class WebLogHandler: NSObject, WKScriptMessageHandler {
     }
     
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        LogNotify.log(message.body as? String ?? "")
+        Logger.editor.debug("\(message.body as? String ?? "", privacy: .public)")
     }
     
     private func attachLogger(with levels: [LEVEL]) -> String {

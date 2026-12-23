@@ -9,6 +9,7 @@
 import Foundation
 import UIKit
 import SwiftUI
+import os
 
 @MainActor
 protocol CalliopeMiniBlocksViewModelProtocol {
@@ -93,18 +94,18 @@ class PreviewCalliopeMiniBlocksViewModel: CalliopeMiniBlocksViewModelProtocol, O
     }
     
     func openLinkToAppStorePage() {
-        LogNotify.debug("Trying to open link to app store page")
+        Logger.editor.debug("Trying to open link to app store page")
     }
 
     func openLinkToCalliopeBlocksGetStatedPage() {
-        LogNotify.debug("Trying to open link to calliope blocks get started page")
+        Logger.editor.debug("Trying to open link to calliope blocks get started page")
     }
 
     func uploadBlocksV2Program() {
-        LogNotify.debug("Trying to upload blocks v2 program")
+        Logger.editor.debug("Trying to upload blocks v2 program")
     }
 
     func uploadBlocksV3Program() {
-        LogNotify.debug("Trying to upload blocks v3 program")
+        Logger.editor.debug("Trying to upload blocks v3 program")
     }
 }

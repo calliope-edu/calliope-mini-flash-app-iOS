@@ -9,6 +9,7 @@
 import Foundation
 import MapKit
 import SwiftUI
+import os
 
 class GroupViewModel: ObservableObject, Identifiable {
     var group: Group
@@ -157,7 +158,7 @@ class GroupViewModel: ObservableObject, Identifiable {
         loadLocationsFromDatabase()
         if chartViewModels.isEmpty {
             guard let groupId = group.id else {
-                LogNotify.log("Group id is nil. This should not happen.")
+                Logger.data.error("Group id is nil. This should not happen.")
                 return
             }
             deleteGroup(groupId)

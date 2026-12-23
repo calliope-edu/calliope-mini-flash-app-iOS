@@ -7,6 +7,7 @@
 //
 
 import GRDB
+import os
 struct Project: Codable, FetchableRecord, PersistableRecord, Identifiable {
 
     static let databaseTableName = "projects"
@@ -24,7 +25,7 @@ struct Project: Codable, FetchableRecord, PersistableRecord, Identifiable {
                 tempProject?.id = db.lastInsertedRowID
             }
         } catch {
-            LogNotify.log("Failed to insert project: \(error)")
+            Logger.data.error("Failed to insert project: \(error, privacy: .public)")
         }
         DatabaseManager.notifyChange()
         return tempProject
@@ -37,7 +38,7 @@ struct Project: Codable, FetchableRecord, PersistableRecord, Identifiable {
                 retrievedProjects = try Project.fetchAll(db)
             }
         } catch {
-            LogNotify.log("Error fetching project data from database: \(error)")
+            Logger.data.error("Error fetching project data from database: \(error, privacy: .public)")
         }
         return retrievedProjects
     }
@@ -49,7 +50,7 @@ struct Project: Codable, FetchableRecord, PersistableRecord, Identifiable {
                 retrievedProjects = try Project.fetchOne(db, key: id)
             }
         } catch {
-            LogNotify.log("Error fetching project data from database: \(error)")
+            Logger.data.error("Error fetching project data from database: \(error, privacy: .public)")
         }
         return retrievedProjects
     }
@@ -58,10 +59,10 @@ struct Project: Codable, FetchableRecord, PersistableRecord, Identifiable {
         do {
             try DatabaseManager.shared.databaseQueue?.write { db in
                 try Project.deleteOne(db, key: id)
-                LogNotify.log("Deleted project with id \(String(describing: id ?? nil))")
+                Logger.data.debug("Deleted project with id \(String(describing: id ?? nil), privacy: .public)")
             }
         } catch {
-            LogNotify.log("Error deleting project: \(error)")
+            Logger.data.error("Error deleting project: \(error, privacy: .public)")
         }
     }
 
@@ -71,7 +72,7 @@ struct Project: Codable, FetchableRecord, PersistableRecord, Identifiable {
                 try project.update(db)
             }
         } catch {
-            LogNotify.log("Error updating project: \(error)")
+            Logger.data.error("Error updating project: \(error, privacy: .public)")
         }
     }
 }
@@ -83,6 +84,6 @@ extension Project {
             t.autoIncrementedPrimaryKey("id")
             t.column("name", .text).notNull()
         }
-        LogNotify.log("project table created")
+        Logger.data.debug("project table created")
     }
 }

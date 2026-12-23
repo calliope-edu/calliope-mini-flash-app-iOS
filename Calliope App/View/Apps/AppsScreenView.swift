@@ -9,6 +9,7 @@
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
+import os
 
 enum AppsScreenRoute: Hashable {
     case appDetail(url: String, title: String)
@@ -99,7 +100,7 @@ struct AppsDetailView: View {
             defaultFilename: downloadedFile?.lastPathComponent
         ) { result in
             if case .failure(let error) = result {
-                LogNotify.log("Saving downloaded file failed: \(error)")
+                Logger.app.error("Saving downloaded file failed: \(error, privacy: .public)")
             }
         }
     }

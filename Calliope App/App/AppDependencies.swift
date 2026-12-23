@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import os
 
 final class AppDependencies {
     let usbPolicy: USBTransferPolicy
@@ -22,7 +23,7 @@ final class AppDependencies {
             isSharedIPad: UIDevice.current.isSharedIPad,
             systemMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion
         )
-        LogNotify.log("USB transfer: Shared iPad \(usbPolicy.isSharedIPad), destination picked per flash \(usbPolicy.picksDestinationPerFlash)")
+        Logger.usb.info("USB transfer: Shared iPad \(self.usbPolicy.isSharedIPad, privacy: .public), destination picked per flash \(self.usbPolicy.picksDestinationPerFlash, privacy: .public)")
         let settingsStore = UserDefaultsSettingsStore()
         settingsStore.prepareForLaunch(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
         settings = settingsStore

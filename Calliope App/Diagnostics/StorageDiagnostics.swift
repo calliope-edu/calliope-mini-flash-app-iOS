@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct StorageDiagnostics {
 
@@ -25,7 +26,7 @@ struct StorageDiagnostics {
     func run() async -> DiagnosticsReport.Section {
         let entries = await Task.detached { await runChecks() }.value
         let section = DiagnosticsReport.Section(title: "Saving", entries: entries)
-        LogNotify.log("Storage diagnostics finished:\n\(DiagnosticsReport(sections: [section]).text)")
+        Logger.app.info("Storage diagnostics finished:\n\(DiagnosticsReport(sections: [section]).text, privacy: .public)")
         return section
     }
 
