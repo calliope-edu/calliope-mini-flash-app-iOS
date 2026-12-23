@@ -20,3 +20,4 @@ xcuserdata/
 # Other
 build/
 DerivedData/
+__pycache__
