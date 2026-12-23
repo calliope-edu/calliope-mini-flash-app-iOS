@@ -36,36 +36,14 @@ class FlashableBLECalliope: CalliopeAPI {
     /// One-shot override consumed by the next `upload(...)` call. When true,
     /// upload skips the partial-flash try entirely and goes straight to full
     /// Nordic DFU regardless of whether the partial-flashing service is
-    /// available and the hex carries the MakeCode magic marker. Set by the
-    /// native-proxy bridge (CalliopeProxyMessageHandler) when it detects a
+    /// available and the hex carries the MakeCode magic marker. Set by
+    /// `FlashJob` when the flash asks for it or it detects a
     /// blocks-runtime device — the DAL hashes match across pxt-blocks-runtime
     /// and pxt-calliope so the partial-flash protocol can't tell them apart,
     /// and a partial flash leaves the device in a broken hybrid state. The
     /// flag is reset to false at the end of `upload(...)` so it stays a
     /// per-call opt-in rather than a sticky preference.
     var forceFullDfuForNextUpload: Bool = false
-
-    /// Probes for a blocks-runtime device and sets `forceFullDfuForNextUpload`
-    /// accordingly, then calls `completion` (always on the main queue, always
-    /// exactly once).
-    ///
-    /// Call this immediately before `upload(...)` on the legacy
-    /// download-capture path (`FlashJob`). Without it, switching from
-    /// Blocks/Campus to any other editor (MakeCode, Open Roberta, …) would
-    /// partial-flash a blocks-runtime device and leave a broken hybrid — the
-    /// DAL hashes match across pxt-blocks-runtime and pxt-calliope, so partial
-    /// flashing cannot detect the mismatch by itself. The native-proxy bridge
-    /// runs the same probe on its own path because it also reports the
-    /// resulting mode to the widget.
-    func prepareFlashMode(completion: @escaping (_ isBlocksRuntime: Bool) -> Void) {
-        probeBlocksRuntime { [weak self] isBlocksRuntime in
-            if isBlocksRuntime {
-                self?.forceFullDfuForNextUpload = true
-                Logger.flash.info("[BlocksRuntime] Blocks runtime detected - forcing full DFU instead of partial flash")
-            }
-            completion(isBlocksRuntime)
-        }
-    }
 
     // Flow control for BLE buffer management
     private var isWaitingForBufferReady = false

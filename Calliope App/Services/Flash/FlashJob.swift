@@ -42,7 +42,7 @@ final class FlashJob {
 
         // A device still running the Blocks/Campus runtime needs a full DFU, and only a live GATT probe can tell.
         if let flashable = target as? FlashableBLECalliope {
-            flashable.prepareFlashMode { [weak self] isBlocksRuntime in
+            flashable.probeBlocksRuntime { [weak self] isBlocksRuntime in
                 self?.startUpload(isBlocksRuntime: isBlocksRuntime)
             }
         } else {
@@ -60,12 +60,15 @@ final class FlashJob {
         guard !isEnded else { return }
         connection.setDfuMode(true)
         if let flashable = target as? FlashableBLECalliope {
-            if options.forceFullDfu {
+            let fullDfu = options.forceFullDfu || isBlocksRuntime
+            if fullDfu {
                 flashable.forceFullDfuForNextUpload = true
-            } else if isBlocksRuntime {
+            }
+            if isBlocksRuntime && !options.forceFullDfu {
+                Logger.flash.info("[BlocksRuntime] Blocks runtime detected - forcing full DFU instead of partial flash")
                 emit(.log(NSLocalizedString("Blocks runtime detected — using full flash instead of partial flash", comment: "Proxy bridge: blocks runtime forces full DFU"), isError: false))
             }
-            emit(.phase(.preparing, fullDfu: flashable.forceFullDfuForNextUpload))
+            emit(.phase(.preparing, fullDfu: fullDfu))
         }
         emit(.progress(target is USBCalliope ? nil : 0))
 
