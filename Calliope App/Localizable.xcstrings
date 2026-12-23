@@ -994,6 +994,16 @@
         }
       }
     },
+    "CUSTOM APP" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EIGENE ANWENDUNG"
+          }
+        }
+      }
+    },
     "Data can be recorded on the Calliope mini 3. With the datalogger extension data can be saved in a table and also displayed as a graph." : {
       "extractionState" : "stale",
       "localizations" : {

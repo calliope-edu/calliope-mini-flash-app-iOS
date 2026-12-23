@@ -41,6 +41,10 @@
 /* (No Comment) */
 "URL" = "URL";
 
+"Add custom WebBluetooth app" = "Eigene WebBluetooth-Anwendung hinzufügen";
+"Name" = "Name";
+"custom_app_footer" = "Die Kachel erscheint ganz unten in den Anwendungen, sobald eine URL eingetragen ist (z. B. https://go.calliope.cc/facerobot?mobile=true).";
+
 "Arcade (nur USB)" = "Arcade (nur USB)";
 "MakeCode Arcade öffnen" = "MakeCode Arcade öffnen";
 "arcade_info_text" = "Mit MakeCode Arcade kannst du Spiele für deinen Calliope mini erstellen und diese auf einem Display oder sogar einer Spielekonsole spielen. Die Übertragung funktioniert nur per USB-Kabel.";

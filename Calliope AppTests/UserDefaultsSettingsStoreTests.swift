@@ -181,4 +181,53 @@ final class UserDefaultsSettingsStoreTests: XCTestCase {
         XCTAssertTrue(store.isArcadeEnabled)
         XCTAssertTrue(store.isMicroPythonEnabled)
     }
+
+    func testCustomAppIsUnsetByDefault() {
+        store.prepareForLaunch(appVersion: nil)
+
+        XCTAssertEqual(store.customAppName, "")
+        XCTAssertNil(store.customAppUrl)
+    }
+
+    func testCustomAppReflectsThePreferences() {
+        defaults.set(" Meine App ", forKey: SettingsKey.customAppName.rawValue)
+        defaults.set(" https://example.com/app?mobile=true ", forKey: SettingsKey.customAppUrl.rawValue)
+
+        XCTAssertEqual(store.customAppName, "Meine App")
+        XCTAssertEqual(store.customAppUrl, URL(string: "https://example.com/app?mobile=true"))
+    }
+
+    func testCustomAppUrlWithoutSchemeUsesHttps() {
+        defaults.set("example.com/app", forKey: SettingsKey.customAppUrl.rawValue)
+
+        XCTAssertEqual(store.customAppUrl, URL(string: "https://example.com/app"))
+    }
+
+    func testCustomAppUrlKeepsHttp() {
+        defaults.set("http://192.168.0.10:8080", forKey: SettingsKey.customAppUrl.rawValue)
+
+        XCTAssertEqual(store.customAppUrl, URL(string: "http://192.168.0.10:8080"))
+    }
+
+    func testCustomAppUrlIsNilForBlankOrUnsupportedInput() {
+        defaults.set("   ", forKey: SettingsKey.customAppUrl.rawValue)
+        XCTAssertNil(store.customAppUrl)
+
+        defaults.set("ftp://example.com", forKey: SettingsKey.customAppUrl.rawValue)
+        XCTAssertNil(store.customAppUrl)
+
+        defaults.set("https://", forKey: SettingsKey.customAppUrl.rawValue)
+        XCTAssertNil(store.customAppUrl)
+    }
+
+    func testResettingTheSettingsClearsTheCustomApp() {
+        defaults.set("Meine App", forKey: SettingsKey.customAppName.rawValue)
+        defaults.set("https://example.com", forKey: SettingsKey.customAppUrl.rawValue)
+        defaults.set(true, forKey: SettingsKey.resetSettings.rawValue)
+
+        store.prepareForLaunch(appVersion: nil)
+
+        XCTAssertEqual(store.customAppName, "")
+        XCTAssertNil(store.customAppUrl)
+    }
 }

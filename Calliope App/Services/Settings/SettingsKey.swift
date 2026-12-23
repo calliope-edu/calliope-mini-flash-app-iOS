@@ -41,4 +41,7 @@ public enum SettingsKey: String, CaseIterable {
     
     case microPython = "microPythonOnPreference"
     case microPythonUrl = "microPythonUrlPreference"
+
+    case customAppName = "customAppNamePreference"
+    case customAppUrl = "customAppUrlPreference"
 }
