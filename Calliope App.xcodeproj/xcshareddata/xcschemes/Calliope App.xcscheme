@@ -46,6 +46,14 @@
                BlueprintName = "Calliope AppTests"
                ReferencedContainer = "container:Calliope App.xcodeproj">
             </BuildableReference>
+            <SkippedTests>
+               <Test
+                  Identifier = "HardwareFlashTests">
+               </Test>
+               <Test
+                  Identifier = "HardwareFlashTests/testFlashedProgramRunsAfterFullDfu()">
+               </Test>
+            </SkippedTests>
          </TestableReference>
       </Testables>
    </TestAction>
