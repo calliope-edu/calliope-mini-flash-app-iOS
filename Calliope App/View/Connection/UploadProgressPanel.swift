@@ -89,7 +89,8 @@ struct UploadProgressPanel: View {
 
             // Progress bar - always present, animates size
             Button {
-                guard uploadProgress.transferResult == nil else { return }
+                // The expanded panel only adds the cancel button.
+                guard uploadProgress.transferResult == nil, uploadProgress.canCancel else { return }
                 withAnimation(.spring()) {
                     uploadProgress.isExpanded.toggle()
                 }

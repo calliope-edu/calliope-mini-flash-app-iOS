@@ -45,33 +45,64 @@ final class FlashServiceTests: XCTestCase {
         flash(FakeHex(hexTypes: [.v2]))
 
         XCTAssertEqual(receivedEvents(), ["failed(incompatibleHex)"])
-        XCTAssertEqual(device.cancelCount, 0)
     }
 
-    func testCancelIgnoresTheDevicesLateAbort() {
-        flash()
-        service.cancel()
-        device.reportState(.aborted)
-
-        XCTAssertEqual(receivedEvents(), ["progress(0.0)", "cancelled"])
-        XCTAssertEqual(device.cancelCount, 1)
-    }
-
-    func testNewFlashSilencesThePreviousOne() {
+    func testNewFlashIsRejectedWhileOneIsRunning() {
         var firstEvents: [String] = []
         service.flash(FakeHex()) { firstEvents.append($0.label) }
-        let firstDevice = device!
 
-        let secondDevice = FakeCalliope()
-        connection.currentCalliope = secondDevice
         flash()
-        firstDevice.reportProgress(80)
-        firstDevice.reportState(.completed)
-        secondDevice.reportState(.completed)
+        device.reportProgress(80)
+        device.reportState(.completed)
+
+        XCTAssertEqual(receivedEvents(), ["failed(alreadyFlashing)"])
+        XCTAssertEqual(firstEvents, ["progress(0.0)", "progress(0.8)", "completed"])
+    }
+
+    func testNewFlashIsAcceptedOnceThePreviousOneEnded() {
+        service.flash(FakeHex()) { _ in }
+        device.reportState(.completed)
+
+        flash()
+        device.reportState(.completed)
 
         XCTAssertEqual(receivedEvents(), ["progress(0.0)", "completed"])
-        XCTAssertEqual(firstEvents, ["progress(0.0)"])
-        XCTAssertEqual(firstDevice.cancelCount, 1)
+    }
+
+    func testFlashIsRejectedWhileAnotherEntryPointIsFlashing() {
+        connection.beginFlash()
+        flash()
+
+        XCTAssertEqual(receivedEvents(), ["failed(alreadyFlashing)"])
+        XCTAssertTrue(connection.isFlashing)
+    }
+
+    func testFlashHoldsTheSharedLockUntilItEnds() {
+        flash()
+        XCTAssertTrue(connection.isFlashing)
+
+        device.reportState(.completed)
+        XCTAssertFalse(connection.isFlashing)
+    }
+
+    func testFailedFlashReleasesTheSharedLock() {
+        flash()
+        device.reportError("Device disconnected")
+
+        XCTAssertFalse(connection.isFlashing)
+    }
+
+    func testLostConnectionReleasesTheSharedLock() {
+        flash()
+        connection.loseConnection()
+
+        XCTAssertFalse(connection.isFlashing)
+    }
+
+    func testRejectedFlashDoesNotTakeTheSharedLock() {
+        flash(FakeHex(hexTypes: [.v2]))
+
+        XCTAssertFalse(connection.isFlashing)
     }
 
     func testConnectionLossEndsTheFlash() {
@@ -144,6 +175,7 @@ private extension UploadError {
     var label: String {
         switch self {
         case .notConnected: return "notConnected"
+        case .alreadyFlashing: return "alreadyFlashing"
         case .incompatibleHex: return "incompatibleHex"
         case .connectionLost: return "connectionLost"
         case .dfu: return "dfu"

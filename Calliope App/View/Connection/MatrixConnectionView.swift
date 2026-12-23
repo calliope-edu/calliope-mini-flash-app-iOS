@@ -673,7 +673,7 @@ struct GlassElementModifier: ViewModifier {
         // Simulates a 5-second transfer; a failure stops at 60%. Cancel in the panel ends it as failed.
         func startButton(_ title: String, result: TransferResult, isIndeterminate: Bool = false) -> some View {
             Button(title) {
-                uploadViewModel.startProgress(isIndeterminate: isIndeterminate, statusText: isIndeterminate ? "Transferring to Calliope" : "")
+                uploadViewModel.startProgress(isIndeterminate: isIndeterminate, statusText: isIndeterminate ? "Transferring to Calliope" : "", cancel: {})
                 let end = result == .succeeded ? 1.0 : 0.6
                 timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
                     Task { @MainActor in

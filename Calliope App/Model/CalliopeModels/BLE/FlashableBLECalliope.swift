@@ -146,15 +146,6 @@ class FlashableBLECalliope: CalliopeAPI {
         }
     }
 
-    public override func cancelUpload() -> Bool {
-        cancel = true  //cancels partial flashing on next callback of calliope
-        let success = uploader?.abort()  //cancels full flashing
-        if success ?? false {
-            uploader = nil
-        }
-        return success ?? false
-    }
-
     // MARK: full flashing
 
     internal var initiator: DFUServiceInitiator? = nil
@@ -183,7 +174,6 @@ class FlashableBLECalliope: CalliopeAPI {
         partialFlashingStateLock.unlock()
         
         linesFlashed = 0
-        cancel = false
         partialFlashData = nil
         pendingPartialFlashingInfo = nil
         partialFlashStartTime = nil
@@ -302,7 +292,6 @@ class FlashableBLECalliope: CalliopeAPI {
     var currentDataToFlash: [(address: UInt16, data: Data)] = []
 
     //for GUI interaction
-    var cancel: Bool = false
     var linesFlashed = 0
     
     // Flag to track if partial flash has started transferring data
@@ -356,13 +345,6 @@ class FlashableBLECalliope: CalliopeAPI {
     }
 
     func handlePartialValueNotification(_ value: Data) {
-
-        if cancel {
-            endTransmission()
-            Logger.flash.info("Received cancel call")
-            reportProgress()
-            return
-        }
 
         Logger.flash.debug("Received notification from partial flashing service: \(value.hexEncodedString(), privacy: .public)")
         reportProgress()
@@ -498,7 +480,6 @@ class FlashableBLECalliope: CalliopeAPI {
         currentDataToFlash = []
 
         //for GUI interaction
-        cancel = false
         linesFlashed = 0
         
         currentBlockRetryCount = 0
@@ -948,7 +929,6 @@ class FlashableBLECalliope: CalliopeAPI {
                 try self.startFullFlashing()
             } catch {
                 Logger.flash.error("Full flashing failed: \(error.localizedDescription, privacy: .public)")
-                _ = self.cancelUpload()
             }
         }
     }
@@ -1091,16 +1071,13 @@ class CalliopeV1AndV2: FlashableBLECalliope {
                             }
                         case .failure(_):
                             Logger.flash.error("Could not start DFU mode. Full Flashing failed.")
-                            _ = self.cancelUpload()
                         }
                     })}
                 catch {
                     Logger.flash.error("Could not start DFU mode. Full Flashing failed.")
-                    _ = self.cancelUpload()
                 }
             case .failure(_):
                 Logger.flash.error("Could not prepare pairing. Full Flashing failed.")
-                _ = self.cancelUpload()
 
             }
         })

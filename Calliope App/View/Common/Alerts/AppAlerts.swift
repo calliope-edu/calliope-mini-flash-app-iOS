@@ -154,6 +154,18 @@ extension AppAlert {
         )
     }
 
+    static func transferInProgress() -> AppAlert {
+        AppAlert(
+            title: NSLocalizedString("Transfer in progress", comment: ""),
+            message: NSLocalizedString(
+                "Please wait until the current program has been transferred to the Calliope mini.",
+                comment: ""
+            ),
+            actions: [StandardAlertAction(NSLocalizedString("OK", comment: ""), handler: {})],
+            severity: .warning
+        )
+    }
+
     static func cannotUpload() -> AppAlert {
         AppAlert(
             title: NSLocalizedString("Cannot upload", comment: "Übertragung nicht möglich"),
