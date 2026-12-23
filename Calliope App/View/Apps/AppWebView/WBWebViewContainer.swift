@@ -47,6 +47,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
     private let alertPublisher: Alertable
     private let connection: DeviceConnectionService
     private let connectionPanel: ConnectionPanel
+    private let flashService: FlashService
     private let onDownloadFinished: (URL) -> Void
 
     private var webView: WBWebView?
@@ -62,10 +63,11 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
     /// Web Bluetooth shim that `WBWebView` enables on its own.
     private var proxyMessageHandler: CalliopeProxyMessageHandler?
 
-    init(alertPublisher: Alertable, connection: DeviceConnectionService, connectionPanel: ConnectionPanel, onDownloadFinished: @escaping (URL) -> Void) {
+    init(alertPublisher: Alertable, connection: DeviceConnectionService, connectionPanel: ConnectionPanel, flashService: FlashService, onDownloadFinished: @escaping (URL) -> Void) {
         self.alertPublisher = alertPublisher
         self.connection = connection
         self.connectionPanel = connectionPanel
+        self.flashService = flashService
         self.onDownloadFinished = onDownloadFinished
         super.init(frame: .zero)
         backgroundColor = Styles.colorWhite
@@ -163,7 +165,7 @@ final class WBWebViewContainer: UIView, WKNavigationDelegate, WKUIDelegate, WKDo
             return
         }
 
-        let handler = CalliopeProxyMessageHandler(webView: webView, connection: connection, connectionPanel: connectionPanel)
+        let handler = CalliopeProxyMessageHandler(webView: webView, connection: connection, connectionPanel: connectionPanel, flashService: flashService)
         proxyMessageHandler = handler
         webView.configuration.userContentController.add(
             handler, name: CalliopeProxyMessageHandler.handlerName)

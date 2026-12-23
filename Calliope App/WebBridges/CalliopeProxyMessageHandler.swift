@@ -14,11 +14,9 @@
 //  pair byte-for-byte — same op names, same event kinds, same envelope.
 //
 
-import Combine
 import Foundation
 import WebKit
 import CoreBluetooth
-import NordicDFU
 import os
 
 /// Single-channel handler registered as `"calliope"` on a WKWebView's
@@ -40,6 +38,7 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
     private weak var webView: WKWebView?
     private let connection: DeviceConnectionService
     private let connectionPanel: ConnectionPanel
+    private let flashService: FlashService
 
     /// One `gattSubscribe` the widget asked for. Keeps the raw `serviceId` /
     /// `characteristicId` values the web side sent alongside the parsed UUIDs,
@@ -122,27 +121,18 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         }
     }
 
-    /// Pending flash reply id — populated on `flash`, resolved by the
-    /// progress/state delegate methods below.
+    /// Reply id of the flash whose transfer is running — set when the
+    /// transfer is handed to the FlashService, resolved by its final event.
     private var pendingFlashReplyId: String?
 
     /// Tracks whether the current flash is going through the partial-flash
-    /// path or full Nordic DFU. Starts as "partial" (matches the legacy
-    /// upload() default of trying partial first) and flips to "dfu" the
-    /// moment we either explicitly request full DFU (blocks-runtime
-    /// detected) or NordicDFU's state machine reports a DFU-only phase.
+    /// path or full Nordic DFU, as the FlashService's phase events report it
+    /// (full DFU when requested, on a blocks-runtime, or once a DFU-only
+    /// phase starts).
     /// Forwarded to the widget as `partial: true/false` on flashProgress
     /// events so the UI labels "Schnelles Flashen" vs "Vollständiges
     /// Flashen" correctly.
     private var currentFlashMode: String = "partial"
-
-    /// Holds onto self while a flash is in flight. NordicDFU's delegates
-    /// are weak; without this, ARC would tear us down mid-flash.
-    private static var inFlightFlasher: CalliopeProxyMessageHandler?
-
-    // Whether this handler holds the connection's flash lock, from accepting a flash until it ends.
-    private var ownsFlash = false
-    private var connectionLostSubscription: AnyCancellable?
 
     // MARK: Host connection mirroring state
 
@@ -198,21 +188,16 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
     private static let flashReconnectScanRearmSeconds = 15.0
     private static let flashReconnectPollMs = 500
 
-    init(webView: WKWebView, connection: DeviceConnectionService, connectionPanel: ConnectionPanel) {
+    init(webView: WKWebView, connection: DeviceConnectionService, connectionPanel: ConnectionPanel, flashService: FlashService) {
         self.webView = webView
         self.connection = connection
         self.connectionPanel = connectionPanel
+        self.flashService = flashService
         super.init()
         installConnectionObservers()
-        // A gone peripheral never reaches the DFU library's finished/failed callback.
-        connectionLostSubscription = connection.connectionLost.sink { [weak self] in
-            guard let self, self.pendingFlashReplyId != nil else { return }
-            self.finishFlash(success: false, error: "connection lost")
-        }
     }
 
     deinit {
-        releaseFlash()
         // Stop mirroring the host connection once the editor closes.
         for token in connectionObservers {
             NotificationCenter.default.removeObserver(token)
@@ -387,9 +372,6 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         cancelConnectPoll()
         cancelDisconnectDebounce()
         cancelFlashReconnect()
-        if pendingFlashReplyId == nil {
-            releaseFlash()
-        }
         bridgeConnected = false
         // The native proxy doesn't own the BLE connection — the host app
         // does. Forwarding a disconnect into the host would also kill any
@@ -841,8 +823,9 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
             replyError(id: id, message: "flash: empty hex")
             return
         }
-        guard !connection.isFlashing else {
-            replyError(id: id, message: NSLocalizedString("Please wait until the current program has been transferred to the Calliope mini.", comment: ""))
+        // A reconnect-before-flash counts as a running flash too.
+        guard !flashService.isFlashing, flashReconnectTimer == nil else {
+            replyError(id: id, message: Self.message(for: .alreadyFlashing))
             return
         }
         let rawName = (args["name"] as? String) ?? "project"
@@ -880,8 +863,6 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         }
 
         let hexFile = HexFile(url: tmpURL, name: safeName, date: Date())
-        connection.beginFlash()
-        ownsFlash = true
 
         // A flash request supersedes any pending "disconnected" reflection.
         cancelDisconnectDebounce()
@@ -906,13 +887,17 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         )
     }
 
-    /// Flash a live, usage-ready calliope. Drops our notify subscriptions so the
-    /// partial-flash / DFU machinery doesn't fight for the radio, then runs the
-    /// blocks-runtime probe and hands off to `beginFlash`. The pending-flash
-    /// bookkeeping (`pendingFlashReplyId`, `inFlightFlasher`) is set HERE — never
-    /// during a reconnect attempt — so `handleHostDisconnected` doesn't mistake
+    /// Flash a live, usage-ready calliope through the FlashService. Drops our
+    /// notify subscriptions so the partial-flash / DFU machinery doesn't fight
+    /// for the radio. `pendingFlashReplyId` is set HERE — never during a
+    /// reconnect attempt — so `handleHostDisconnected` doesn't mistake
     /// pre-flash reconnect churn for a flash reboot.
     private func proceedWithFlash(id: String, cal: BLECalliope, hexFile: HexFile, argForceFullDfu: Bool) {
+        // A native flash may have started while we were reconnecting.
+        guard !flashService.isFlashing else {
+            replyError(id: id, message: Self.message(for: .alreadyFlashing))
+            return
+        }
         // `forget: false` — switch the notifications off for the flash, but KEEP
         // the intent. The mini reboots into the new program with every CCCD
         // reset and a fresh BLECalliope, and the web host won't re-subscribe
@@ -921,33 +906,45 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         disarmSubscriptions(forget: false)
 
         pendingFlashReplyId = id
-        Self.inFlightFlasher = self
+        currentFlashMode = argForceFullDfu ? "dfu" : "partial"
+        flashService.flash(hexFile, options: FlashOptions(forceFullDfu: argForceFullDfu)) { [weak self] event in
+            self?.handleFlashEvent(event)
+        }
+    }
 
-        // Probe MbitMore STATE before flashing. If the device is running
-        // pxt-blocks-runtime, the DAL hash matches pxt-calliope (both share
-        // the underlying CODAL DAL) but the PXT runtime in the gap between
-        // DAL region and MakeCode region differs — partial flash would
-        // only update the user-program area and leave the runtime intact,
-        // producing a broken hybrid. Same protocol blind spot as Android.
-        // Detect via STATE content (non-zero = real blocks-runtime, not
-        // just the CODAL stub) and force full DFU on hit.
-        probeBlocksRuntime(on: cal) { [weak self] isBlocksRuntime in
-            guard let self = self else { return }
-            let forceFullDfu = argForceFullDfu || isBlocksRuntime
-            if isBlocksRuntime && !argForceFullDfu {
-                self.sendEvent(kind: "log", data: [
-                    "direction": "info",
-                    "text": NSLocalizedString("Blocks runtime detected — using full flash instead of partial flash", comment: "Proxy bridge: blocks runtime forces full DFU"),
-                ])
+    private func handleFlashEvent(_ event: UploadEvent) {
+        switch event {
+        case .phase(let phase, let fullDfu):
+            currentFlashMode = fullDfu ? "dfu" : "partial"
+            switch phase {
+            case .preparing: emitFlashProgress(phase: "prepare", progress: 0)
+            case .rebooting: emitFlashProgress(phase: "reboot", progress: 0)
+            case .transferring: emitFlashProgress(phase: "flashing", progress: 0)
+            case .validating: emitFlashProgress(phase: "finalising", progress: 100)
             }
-            self.currentFlashMode = forceFullDfu ? "dfu" : "partial"
-            self.emitFlashProgress(phase: "prepare", progress: 0)
-            self.beginFlash(
-                id: id,
-                cal: cal,
-                hexFile: hexFile,
-                forceFullDfu: forceFullDfu
-            )
+        case .progress(let value):
+            // The job opens with 0, which would show "flashing" before the reboot phase.
+            guard let value, value > 0 else { return }
+            emitFlashProgress(phase: "flashing", progress: Int((value * 100).rounded()))
+        case .log(let message, let isError):
+            sendEvent(kind: "log", data: ["direction": isError ? "error" : "info", "text": message])
+        case .completed:
+            finishFlash(success: true, error: nil)
+        case .cancelled:
+            finishFlash(success: false, error: "flash cancelled")
+        case .failed(let error):
+            finishFlash(success: false, error: Self.message(for: error))
+        }
+    }
+
+    private static func message(for error: UploadError) -> String {
+        switch error {
+        case .notConnected: return "not connected"
+        case .alreadyFlashing: return NSLocalizedString("Please wait until the current program has been transferred to the Calliope mini.", comment: "")
+        case .incompatibleHex: return "incompatible hex"
+        case .connectionLost: return "connection lost"
+        case .dfu(let message): return "DFU error: \(message)"
+        case .transferRejected(let reason): return reason
         }
     }
 
@@ -991,7 +988,6 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         // Gave up: the mini never (re)appeared in Bluetooth mode.
         if elapsedMs >= Int(Self.flashReconnectMaxSeconds * 1000) {
             cancelFlashReconnect()
-            releaseFlash()
             emitState(status: "disconnected", deviceName: "")
             replyError(id: id, message: NSLocalizedString("Couldn't reach your Calliope mini. Hold A+B and press reset on the mini to turn Bluetooth back on, then try flashing again.", comment: "Proxy bridge: reconnect-before-flash timed out"))
             return
@@ -1043,56 +1039,9 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         timer.resume()
     }
 
-    private func releaseFlash() {
-        guard ownsFlash else { return }
-        ownsFlash = false
-        connection.endFlash()
-    }
-
     private func cancelFlashReconnect() {
         flashReconnectTimer?.cancel()
         flashReconnectTimer = nil
-    }
-
-    /// Continues handleFlash after the blocks-runtime probe returns.
-    /// Wires the partial-flash disconnect callback, sets the override
-    /// flag on the connected calliope (consumed by upload), and calls
-    /// upload. Split from handleFlash so the async probe completion can
-    /// inject `forceFullDfu` before we touch the BLE stack.
-    private func beginFlash(id: String, cal: BLECalliope, hexFile: HexFile, forceFullDfu: Bool) {
-        // Mirror the FlashJob setup so partial-flash
-        // works identically here: enable DFU-mode on the connection view,
-        // and forward the partial-flash mid-flow disconnect request to
-        // the host's connector. Without these the partial-flash post-reboot
-        // step would stall.
-        connection.setDfuMode(true)
-        if let flashable = cal as? FlashableBLECalliope {
-            flashable.requestDisconnectCallback = { [connection] in
-                connection.disconnectForReboot()
-            }
-            flashable.forceFullDfuForNextUpload = forceFullDfu
-        }
-
-        do {
-            try cal.upload(file: hexFile, progressReceiver: self, statusDelegate: self, logReceiver: self)
-        } catch {
-            pendingFlashReplyId = nil
-            Self.inFlightFlasher = nil
-            connection.setDfuMode(false)
-            releaseFlash()
-            replyError(id: id, message: "upload failed: \(error.localizedDescription)")
-        }
-    }
-
-    /// Probe MbitMore STATE on the connected calliope and call `onResult`
-    /// with `true` if the device is running pxt-blocks-runtime. Mirrors the
-    /// widget's `program-type.ts probeBle` heuristic.
-    ///
-    /// The implementation lives on `BLECalliope` so the legacy
-    /// download-capture path (`FlashJob`) applies the exact same
-    /// detection — see `BLECalliope.probeBlocksRuntime`.
-    private func probeBlocksRuntime(on cal: BLECalliope, onResult: @escaping (Bool) -> Void) {
-        cal.probeBlocksRuntime(completion: onResult)
     }
 
     // MARK: - Helpers
@@ -1216,15 +1165,12 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
     private func finishFlash(success: Bool, error: String?) {
         let id = pendingFlashReplyId
         pendingFlashReplyId = nil
-        Self.inFlightFlasher = nil
         // The mini reboots into the freshly-flashed program now; reconnect +
         // service discovery takes a few seconds. Hold off reflecting a
         // disconnect for the settle window so a healthy reboot doesn't flicker
         // the campus — but if the new program has no BLE and never comes back,
         // the debounce still fires and we go red after the window.
         flashSettleDeadline = Date(timeIntervalSinceNow: Self.flashSettleSeconds)
-        connection.setDfuMode(false)
-        releaseFlash()
         if success {
             emitFlashProgress(phase: "finalising", progress: 100)
             sendEvent(kind: "flashDone", data: [:])
@@ -1232,62 +1178,6 @@ final class CalliopeProxyMessageHandler: NSObject, WKScriptMessageHandler {
         if let id = id {
             if success { replyOk(id: id) } else { replyError(id: id, message: error ?? "flash failed") }
         }
-    }
-}
-
-// MARK: - DFU delegates
-
-extension CalliopeProxyMessageHandler: DFUProgressDelegate {
-    func dfuProgressDidChange(
-        for part: Int,
-        outOf totalParts: Int,
-        to progress: Int,
-        currentSpeedBytesPerSecond: Double,
-        avgSpeedBytesPerSecond: Double
-    ) {
-        emitFlashProgress(phase: "flashing", progress: progress)
-    }
-}
-
-extension CalliopeProxyMessageHandler: DFUServiceDelegate {
-    func dfuStateDidChange(to state: DFUState) {
-        // Any NordicDFU state callback means we're on the full-DFU path —
-        // partial flash never goes through NordicDFU. Flip the mode flag
-        // so subsequent flashProgress events advertise `partial: false`.
-        // (For partial flash, progress comes from FlashableBLECalliope's
-        // own partial-flash machinery, not from DFUServiceDelegate.)
-        currentFlashMode = "dfu"
-        switch state {
-        case .connecting, .starting:
-            emitFlashProgress(phase: "prepare", progress: 0)
-        case .enablingDfuMode:
-            emitFlashProgress(phase: "reboot", progress: 0)
-        case .uploading:
-            emitFlashProgress(phase: "flashing", progress: 0)
-        case .validating:
-            emitFlashProgress(phase: "finalising", progress: 100)
-        case .completed:
-            finishFlash(success: true, error: nil)
-        case .aborted:
-            finishFlash(success: false, error: "flash aborted")
-        case .disconnecting:
-            break
-        @unknown default:
-            break
-        }
-    }
-
-    func dfuError(_ error: DFUError, didOccurWithMessage message: String) {
-        finishFlash(success: false, error: "DFU error \(error.rawValue): \(message)")
-    }
-}
-
-extension CalliopeProxyMessageHandler: LoggerDelegate {
-    func logWith(_ level: LogLevel, message: String) {
-        // Forward only ERROR-level logs as proxy log events so the widget
-        // doesn't flood its panel with low-level DFU chatter.
-        guard level == .error else { return }
-        sendEvent(kind: "log", data: ["direction": "error", "text": message])
     }
 }
 

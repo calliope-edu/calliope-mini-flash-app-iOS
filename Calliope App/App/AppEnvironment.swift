@@ -12,6 +12,10 @@ private struct DeviceConnectionKey: EnvironmentKey {
     static let defaultValue: DeviceConnectionService = PreviewDeviceConnectionService()
 }
 
+private struct FlashServiceKey: EnvironmentKey {
+    static let defaultValue = FlashService(connection: PreviewDeviceConnectionService())
+}
+
 private struct ConnectionPanelKey: EnvironmentKey {
     static let defaultValue: ConnectionPanel = PreviewConnectionPanel()
 }
@@ -33,6 +37,11 @@ extension EnvironmentValues {
     var deviceConnection: DeviceConnectionService {
         get { self[DeviceConnectionKey.self] }
         set { self[DeviceConnectionKey.self] = newValue }
+    }
+
+    var flashService: FlashService {
+        get { self[FlashServiceKey.self] }
+        set { self[FlashServiceKey.self] = newValue }
     }
 
     var connectionPanel: ConnectionPanel {

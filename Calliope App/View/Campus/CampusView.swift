@@ -13,6 +13,7 @@ struct CampusView: View {
     @EnvironmentObject private var uploadViewModel: UploadViewModel
     @Environment(\.deviceConnection) private var connection
     @Environment(\.connectionPanel) private var connectionPanel
+    @Environment(\.flashService) private var flashService
 
     var body: some View {
         EditorWebViewRepresentable(
@@ -20,6 +21,7 @@ struct CampusView: View {
             alertPublisher: viewModel,
             connection: connection,
             connectionPanel: connectionPanel,
+            flashService: flashService,
             uploadFirmware: uploadViewModel.uploadWithoutConfirmation
         )
             .ignoresSafeArea(.keyboard)

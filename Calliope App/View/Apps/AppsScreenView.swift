@@ -84,10 +84,11 @@ struct AppsDetailView: View {
     let alertPublisher: Alertable
     @Environment(\.deviceConnection) private var connection
     @Environment(\.connectionPanel) private var connectionPanel
+    @Environment(\.flashService) private var flashService
     @State private var downloadedFile: URL?
 
     var body: some View {
-        RepresentableWBWebView(url: URL(string: url)!, alertPublisher: alertPublisher, connection: connection, connectionPanel: connectionPanel) { file in
+        RepresentableWBWebView(url: URL(string: url)!, alertPublisher: alertPublisher, connection: connection, connectionPanel: connectionPanel, flashService: flashService) { file in
             downloadedFile = file
         }
         .ignoresSafeArea(.container, edges: .bottom)

@@ -82,6 +82,7 @@ struct RootTabView: View {
         #endif
         .environmentObject(uploadViewModel)
         .environment(\.deviceConnection, dependencies.connection)
+        .environment(\.flashService, dependencies.flashService)
         .environment(\.documentStorage, dependencies.documentStorage)
         .environment(\.settings, dependencies.settings)
         .environment(\.connectionPanel, dependencies.connectionPanel)

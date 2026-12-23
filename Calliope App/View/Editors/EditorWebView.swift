@@ -18,6 +18,7 @@ struct PopupEditorWebView: View {
     @EnvironmentObject private var uploadViewModel: UploadViewModel
     @Environment(\.deviceConnection) private var connection
     @Environment(\.connectionPanel) private var connectionPanel
+    @Environment(\.flashService) private var flashService
 
     var body: some View {
         EditorWebViewRepresentable(
@@ -25,6 +26,7 @@ struct PopupEditorWebView: View {
             alertPublisher: alertPublisher,
             connection: connection,
             connectionPanel: connectionPanel,
+            flashService: flashService,
             uploadFirmware: uploadViewModel.uploadWithoutConfirmation
         )
             .ignoresSafeArea(.keyboard)
@@ -38,6 +40,7 @@ struct EditorWebViewRepresentable: UIViewRepresentable {
     let alertPublisher: Alertable
     let connection: DeviceConnectionService
     let connectionPanel: ConnectionPanel
+    let flashService: FlashService
     let uploadFirmware: (_ program: HexFile, _ completion: (() -> Void)?) -> Void
 
     func makeUIView(context: Context) -> EditorWebView {
@@ -47,6 +50,7 @@ struct EditorWebViewRepresentable: UIViewRepresentable {
             alertPublisher: alertPublisher,
             connection: connection,
             connectionPanel: connectionPanel,
+            flashService: flashService,
             uploadFirmware: uploadFirmware
         )
     }
@@ -388,6 +392,7 @@ final class EditorWebView: UIView {
     let alertPublisher: Alertable
     private let connection: DeviceConnectionService
     private let connectionPanel: ConnectionPanel
+    private let flashService: FlashService
     let uploadFirmware: (_ program: HexFile, _ completion: (() -> Void)?) -> Void
 
     /// Native-proxy bridge for the Calliope Campus editor. Non-nil only
@@ -419,11 +424,13 @@ final class EditorWebView: UIView {
         alertPublisher: Alertable,
         connection: DeviceConnectionService,
         connectionPanel: ConnectionPanel,
+        flashService: FlashService,
         uploadFirmware: @escaping (_ program: HexFile, _ completion: (() -> Void)?) -> Void
     ) {
         self.alertPublisher = alertPublisher
         self.connection = connection
         self.connectionPanel = connectionPanel
+        self.flashService = flashService
         self.uploadFirmware = uploadFirmware
         super.init(frame: frame)
         self.editor = editor
@@ -522,7 +529,7 @@ final class EditorWebView: UIView {
         // status = unsupported). Same pattern used by the working
         // WBWebView reference impl.
         if registersNativeBridge {
-            let handler = CalliopeProxyMessageHandler(webView: webView, connection: connection, connectionPanel: connectionPanel)
+            let handler = CalliopeProxyMessageHandler(webView: webView, connection: connection, connectionPanel: connectionPanel, flashService: flashService)
             self.proxyMessageHandler = handler
             webView.configuration.userContentController.add(
                 handler,
