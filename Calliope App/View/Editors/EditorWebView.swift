@@ -27,6 +27,7 @@ struct PopupEditorWebView: View {
             uploadFirmware: uploadViewModel.uploadWithoutConfirmation
         )
             .ignoresSafeArea(.keyboard)
+            .ignoresSafeArea(.container, edges: .bottom)
             .background(DisableSwipeBackGestureView())
     }
 }

@@ -104,6 +104,7 @@ struct DataLoggerView: View {
 
     var body: some View {
         RepresentedDataLoggerWebView(html: viewModel.html, saveCSV: viewModel.saveCSV)
+            .ignoresSafeArea(.container, edges: .bottom)
             .modifier(AlertModifier(alert: viewModel.alertBinding))
     }
 }
