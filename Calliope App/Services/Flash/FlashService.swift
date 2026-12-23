@@ -29,13 +29,14 @@ final class FlashService {
         }
     }
 
+    // Every flash entry point goes through here, so only one transfer runs at a time.
     var isFlashing: Bool {
         activeJob != nil
     }
 
     func flash(_ hex: Hex, options: FlashOptions = FlashOptions(), events: @escaping (UploadEvent) -> Void) {
         // Interrupting a transfer can leave the Calliope without a runnable program.
-        guard !connection.isFlashing else {
+        guard !isFlashing else {
             Logger.flash.notice("[FlashService] Rejected flash: another flash is still running")
             events(.failed(.alreadyFlashing))
             return
@@ -59,10 +60,8 @@ final class FlashService {
         job.onEnd = { [weak self, weak job] in
             if let self, self.activeJob === job {
                 self.activeJob = nil
-                self.connection.endFlash()
             }
         }
-        connection.beginFlash()
         activeJob = job
         job.start()
     }

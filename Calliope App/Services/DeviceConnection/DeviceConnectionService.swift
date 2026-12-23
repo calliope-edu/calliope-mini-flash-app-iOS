@@ -17,8 +17,6 @@ protocol DeviceConnectionService: AnyObject {
     var isBluetoothAvailable: Bool { get }
     var connectionLost: AnyPublisher<Void, Never> { get }
     var deviceDisconnected: AnyPublisher<String, Never> { get }
-    // Shared by every flash entry point, so only one transfer runs at a time.
-    var isFlashing: Bool { get }
 
     func start()
     func enterForeground()
@@ -28,8 +26,6 @@ protocol DeviceConnectionService: AnyObject {
     func reconnect(preferredName: String?)
     func setDfuMode(_ enabled: Bool)
     func disconnectForReboot()
-    func beginFlash()
-    func endFlash()
 }
 
 // What the connection panel needs on top: choosing the device and following the connection state.
@@ -58,7 +54,6 @@ final class PreviewDeviceConnectionService: ConnectionControl {
     var isBluetoothAvailable: Bool { false }
     var connectionLost: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
     var deviceDisconnected: AnyPublisher<String, Never> { Empty().eraseToAnyPublisher() }
-    var isFlashing: Bool { false }
 
     func start() {}
     func enterForeground() {}
@@ -68,8 +63,6 @@ final class PreviewDeviceConnectionService: ConnectionControl {
     func reconnect(preferredName: String?) {}
     func setDfuMode(_ enabled: Bool) {}
     func disconnectForReboot() {}
-    func beginFlash() {}
-    func endFlash() {}
 
     var state: DeviceConnectionState { .idle }
     var stateChanges: AnyPublisher<DeviceConnectionState, Never> { Just(.idle).eraseToAnyPublisher() }
