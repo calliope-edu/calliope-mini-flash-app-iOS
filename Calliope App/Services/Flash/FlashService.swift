@@ -9,6 +9,11 @@ import Combine
 import Foundation
 import os
 
+struct FlashOptions {
+    // Skips the partial flash, for programs the mini can only take with a full DFU.
+    var forceFullDfu = false
+}
+
 final class FlashService {
 
     private let connection: DeviceConnectionService
@@ -24,7 +29,7 @@ final class FlashService {
         }
     }
 
-    func flash(_ hex: Hex, events: @escaping (UploadEvent) -> Void) {
+    func flash(_ hex: Hex, options: FlashOptions = FlashOptions(), events: @escaping (UploadEvent) -> Void) {
         // Interrupting a transfer can leave the Calliope without a runnable program.
         guard !connection.isFlashing else {
             Logger.flash.notice("[FlashService] Rejected flash: another flash is still running")
@@ -46,7 +51,7 @@ final class FlashService {
             return
         }
 
-        let job = FlashJob(hex: hex, target: target, connection: connection, events: events)
+        let job = FlashJob(hex: hex, target: target, options: options, connection: connection, events: events)
         job.onEnd = { [weak self, weak job] in
             if let self, self.activeJob === job {
                 self.activeJob = nil

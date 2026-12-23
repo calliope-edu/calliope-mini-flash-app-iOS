@@ -57,13 +57,13 @@ class FlashableBLECalliope: CalliopeAPI {
     /// flashing cannot detect the mismatch by itself. The native-proxy bridge
     /// runs the same probe on its own path because it also reports the
     /// resulting mode to the widget.
-    func prepareFlashMode(completion: @escaping () -> Void) {
+    func prepareFlashMode(completion: @escaping (_ isBlocksRuntime: Bool) -> Void) {
         probeBlocksRuntime { [weak self] isBlocksRuntime in
             if isBlocksRuntime {
                 self?.forceFullDfuForNextUpload = true
                 Logger.flash.info("[BlocksRuntime] Blocks runtime detected - forcing full DFU instead of partial flash")
             }
-            completion()
+            completion(isBlocksRuntime)
         }
     }
 

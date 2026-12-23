@@ -15,6 +15,7 @@ final class FakeCalliope: Calliope {
 
     private var progressReceiver: DFUProgressDelegate?
     private var statusDelegate: DFUServiceDelegate?
+    private var logReceiver: LoggerDelegate?
 
     override var compatibleHexTypes: Set<HexParser.HexVersion> {
         supportedHexTypes
@@ -23,6 +24,7 @@ final class FakeCalliope: Calliope {
     override func upload(file: Hex, progressReceiver: DFUProgressDelegate? = nil, statusDelegate: DFUServiceDelegate? = nil, logReceiver: LoggerDelegate? = nil) throws {
         self.progressReceiver = progressReceiver
         self.statusDelegate = statusDelegate
+        self.logReceiver = logReceiver
     }
 
     func reportProgress(_ percent: Int) {
@@ -31,6 +33,10 @@ final class FakeCalliope: Calliope {
 
     func reportState(_ state: DFUState) {
         statusDelegate?.dfuStateDidChange(to: state)
+    }
+
+    func reportLog(_ level: LogLevel, _ message: String) {
+        logReceiver?.logWith(level, message: message)
     }
 
     func reportError(_ message: String) {

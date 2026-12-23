@@ -129,6 +129,32 @@ final class FlashServiceTests: XCTestCase {
         XCTAssertEqual(receivedEvents(), ["progress(0.0)", "failed(dfu)"])
     }
 
+    func testFullDfuStatesAreReportedAsPhases() {
+        flash()
+        device.reportState(.starting)
+        device.reportState(.enablingDfuMode)
+        device.reportState(.uploading)
+        device.reportState(.validating)
+        device.reportState(.completed)
+
+        XCTAssertEqual(receivedEvents(), [
+            "progress(0.0)",
+            "phase(preparing, full)",
+            "phase(rebooting, full)",
+            "phase(transferring, full)",
+            "phase(validating, full)",
+            "completed",
+        ])
+    }
+
+    func testOnlyErrorLogsAreForwarded() {
+        flash()
+        device.reportLog(.info, "Connecting")
+        device.reportLog(.error, "Remote DFU error")
+
+        XCTAssertEqual(receivedEvents(), ["progress(0.0)", "log(error: Remote DFU error)"])
+    }
+
     func testUSBRejectionAfterCompletionIsStillReported() {
         let usbDevice = FakeUSBCalliope()
         connection.currentCalliope = usbDevice
@@ -161,6 +187,10 @@ private extension UploadEvent {
         switch self {
         case .progress(let value):
             return "progress(\(value.map { String($0) } ?? "nil"))"
+        case .phase(let phase, let fullDfu):
+            return "phase(\(phase), \(fullDfu ? "full" : "partial"))"
+        case .log(let message, let isError):
+            return "log(\(isError ? "error" : "info"): \(message))"
         case .completed:
             return "completed"
         case .cancelled:

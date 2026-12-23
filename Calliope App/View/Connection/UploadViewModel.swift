@@ -129,6 +129,8 @@ final class UploadViewModel: ObservableObject {
                 } else if let value {
                     self.updateProgress(value)
                 }
+            case .phase, .log:
+                break
             case .completed:
                 self.finishProgress(of: flashID, result: .succeeded)
                 self.finish(completion)

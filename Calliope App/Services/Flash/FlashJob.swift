@@ -15,14 +15,16 @@ final class FlashJob {
 
     private let hex: Hex
     private let target: Calliope
+    private let options: FlashOptions
     private let connection: DeviceConnectionService
     private let events: (UploadEvent) -> Void
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var isEnded = false
 
-    init(hex: Hex, target: Calliope, connection: DeviceConnectionService, events: @escaping (UploadEvent) -> Void) {
+    init(hex: Hex, target: Calliope, options: FlashOptions, connection: DeviceConnectionService, events: @escaping (UploadEvent) -> Void) {
         self.hex = hex
         self.target = target
+        self.options = options
         self.connection = connection
         self.events = events
     }
@@ -40,11 +42,11 @@ final class FlashJob {
 
         // A device still running the Blocks/Campus runtime needs a full DFU, and only a live GATT probe can tell.
         if let flashable = target as? FlashableBLECalliope {
-            flashable.prepareFlashMode { [weak self] in
-                self?.startUpload()
+            flashable.prepareFlashMode { [weak self] isBlocksRuntime in
+                self?.startUpload(isBlocksRuntime: isBlocksRuntime)
             }
         } else {
-            startUpload()
+            startUpload(isBlocksRuntime: false)
         }
     }
 
@@ -54,9 +56,17 @@ final class FlashJob {
 
     // MARK: - Private Helpers
 
-    private func startUpload() {
+    private func startUpload(isBlocksRuntime: Bool) {
         guard !isEnded else { return }
         connection.setDfuMode(true)
+        if let flashable = target as? FlashableBLECalliope {
+            if options.forceFullDfu {
+                flashable.forceFullDfuForNextUpload = true
+            } else if isBlocksRuntime {
+                emit(.log(NSLocalizedString("Blocks runtime detected — using full flash instead of partial flash", comment: "Proxy bridge: blocks runtime forces full DFU"), isError: false))
+            }
+            emit(.phase(.preparing, fullDfu: flashable.forceFullDfuForNextUpload))
+        }
         emit(.progress(target is USBCalliope ? nil : 0))
 
         if let usb = target as? USBCalliope {
@@ -107,6 +117,11 @@ final class FlashJob {
         onEnd?()
     }
 
+    private func emitPhase(_ phase: FlashPhase) {
+        guard !isEnded else { return }
+        emit(.phase(phase, fullDfu: true))
+    }
+
     private func emit(_ event: UploadEvent) {
         DispatchQueue.main.async { [events] in
             events(event)
@@ -138,6 +153,9 @@ extension FlashJob: DFUProgressDelegate, DFUServiceDelegate, LoggerDelegate {
             Logger.flash.notice("DFU warning: \(message, privacy: .public)")
         case .error:
             Logger.flash.error("DFU error: \(message, privacy: .public)")
+            if !isEnded {
+                emit(.log(message, isError: true))
+            }
         @unknown default:
             Logger.flash.debug("DFU: \(message, privacy: .public)")
         }
@@ -146,6 +164,15 @@ extension FlashJob: DFUProgressDelegate, DFUServiceDelegate, LoggerDelegate {
     func dfuStateDidChange(to state: DFUState) {
         Logger.flash.info("DFU State change: \(String(describing: state), privacy: .public)")
         switch state {
+        // Only the Nordic DFU reports these, so they always belong to a full DFU.
+        case .connecting, .starting:
+            emitPhase(.preparing)
+        case .enablingDfuMode:
+            emitPhase(.rebooting)
+        case .uploading:
+            emitPhase(.transferring)
+        case .validating:
+            emitPhase(.validating)
         case .completed:
             complete()
         case .aborted:
