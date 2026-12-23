@@ -17,9 +17,9 @@ enum HexFileStoreDialog {
     }
 
     /// Copies the opened file to a private temporary folder while its security
-    /// scope is still valid. The transfer reads the file later, when that
+    /// scope is still valid. Transfer and Share read the file later, when that
     /// access may be gone.
-    private static func makeTransferCopy(of hexFile: URL) -> URL {
+    private static func makeLocalCopy(of hexFile: URL) -> URL {
         let accessing = hexFile.startAccessingSecurityScopedResource()
         defer {
             if accessing {
@@ -48,8 +48,8 @@ enum HexFileStoreDialog {
         saveCompleted: ((Hex) -> Void)? = nil
     ) {
 
+        let hexFile = makeLocalCopy(of: hexFile)
         let isArcade = isArcadeHexFile(hexFile)
-        let transferFile = makeTransferCopy(of: hexFile)
         let isUSBConnected = uploadViewModel.isUsbConnected
 
         // Wenn es eine Arcade-Datei ist und KEIN USB verbunden ist
@@ -60,12 +60,12 @@ enum HexFileStoreDialog {
 
         // Wenn es eine Arcade-Datei ist und USB verbunden ist
         if isArcade && isUSBConnected {
-            alertPublisher.alert = getArcadeTransferAlert(uploadViewModel: uploadViewModel, hexFile: hexFile, transferFile: transferFile, notSaved: notSaved)
+            alertPublisher.alert = getArcadeTransferAlert(uploadViewModel: uploadViewModel, hexFile: hexFile, notSaved: notSaved)
             return
         }
 
         // Standard-Verhalten für normale Hex-Dateien
-        alertPublisher.alert = getStandardHexUI(uploadViewModel: uploadViewModel, hexFile: hexFile, transferFile: transferFile, notSaved: notSaved)
+        alertPublisher.alert = getStandardHexUI(uploadViewModel: uploadViewModel, hexFile: hexFile, notSaved: notSaved)
     }
 
     /// "Share" — hands the picked file to the system share sheet.
@@ -111,7 +111,6 @@ enum HexFileStoreDialog {
     private static func getArcadeTransferAlert(
         uploadViewModel: UploadViewModel,
         hexFile: URL,
-        transferFile: URL,
         notSaved: @escaping (Error?) -> Void,
         saveCompleted: ((Hex) -> Void)? = nil
     ) -> AppAlert {
@@ -121,8 +120,8 @@ enum HexFileStoreDialog {
             },
             transfer: {
                 let program = DefaultProgram(
-                    programName: transferFile.deletingPathExtension().lastPathComponent,
-                    url: transferFile.standardizedFileURL.relativeString
+                    programName: hexFile.deletingPathExtension().lastPathComponent,
+                    url: hexFile.standardizedFileURL.relativeString
                 )
                 program.downloadFile = false
                 uploadViewModel.upload(program)
@@ -137,7 +136,6 @@ enum HexFileStoreDialog {
     private static func getStandardHexUI(
         uploadViewModel: UploadViewModel,
         hexFile: URL,
-        transferFile: URL,
         notSaved: @escaping (Error?) -> Void,
         saveCompleted: ((Hex) -> Void)? = nil
     ) -> AppAlert {
@@ -153,8 +151,8 @@ enum HexFileStoreDialog {
             },
             transfer: {
                 let program = DefaultProgram(
-                    programName: transferFile.deletingPathExtension().lastPathComponent,
-                    url: transferFile.standardizedFileURL.relativeString
+                    programName: hexFile.deletingPathExtension().lastPathComponent,
+                    url: hexFile.standardizedFileURL.relativeString
                 )
                 program.downloadFile = false
                 uploadViewModel.upload(program)
